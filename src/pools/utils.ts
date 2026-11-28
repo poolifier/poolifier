@@ -529,8 +529,9 @@ export const checkFilePath = (filePath: string | undefined): void => {
 }
 
 /** @internal */
-export const DYNAMIC_POOL_SIZE_CHECK: unique symbol =
-  Symbol('dynamicPoolSizeCheck')
+export const DYNAMIC_POOL_SIZE_CHECK: unique symbol = Symbol(
+  'dynamicPoolSizeCheck'
+)
 
 export const checkDynamicPoolSize = (
   min: number,
