@@ -16,6 +16,10 @@ export class DynamicThreadPool<
   Data = unknown,
   Response = unknown
 > extends FixedThreadPool<Data, Response> {
+  static {
+    Object.defineProperty(this, DYNAMIC_POOL_SIZE_CHECK, { value: true })
+  }
+
   /** @inheritDoc */
   protected override get backPressure (): boolean {
     return this.full && this.internalBackPressure()
@@ -76,7 +80,7 @@ export class DynamicThreadPool<
     filePath: string,
     opts: ThreadPoolOptions = {}
   ) {
-    super(min, filePath, opts, max, DYNAMIC_POOL_SIZE_CHECK)
+    super(min, filePath, opts, max)
     this.emptyEventEmitted = false
     this.fullEventEmitted = false
   }

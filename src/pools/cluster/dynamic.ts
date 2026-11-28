@@ -16,6 +16,10 @@ export class DynamicClusterPool<
   Data = unknown,
   Response = unknown
 > extends FixedClusterPool<Data, Response> {
+  static {
+    Object.defineProperty(this, DYNAMIC_POOL_SIZE_CHECK, { value: true })
+  }
+
   /** @inheritDoc */
   protected override get backPressure (): boolean {
     return this.full && this.internalBackPressure()
@@ -76,7 +80,7 @@ export class DynamicClusterPool<
     filePath: string,
     opts: ClusterPoolOptions = {}
   ) {
-    super(min, filePath, opts, max, DYNAMIC_POOL_SIZE_CHECK)
+    super(min, filePath, opts, max)
     this.emptyEventEmitted = false
     this.fullEventEmitted = false
   }

@@ -4,7 +4,7 @@ import type { MessageValue } from '../../utility-types.js'
 
 import { AbstractPool } from '../abstract-pool.js'
 import { type PoolOptions, type PoolType, PoolTypes } from '../pool.js'
-import { buildClusterSettings, type DYNAMIC_POOL_SIZE_CHECK } from '../utils.js'
+import { buildClusterSettings } from '../utils.js'
 import { type WorkerType, WorkerTypes } from '../worker.js'
 
 /**
@@ -49,16 +49,14 @@ export class FixedClusterPool<
    * @param filePath - Path to an implementation of a `ClusterWorker` file, which can be relative or absolute.
    * @param opts - Options for this fixed cluster pool.
    * @param maximumNumberOfWorkers - The maximum number of workers for this pool.
-   * @param sizeCheck - Internal marker for dynamic bounds validation.
    */
   public constructor (
     numberOfWorkers: number,
     filePath: string,
     opts: ClusterPoolOptions = {},
-    maximumNumberOfWorkers?: number,
-    sizeCheck?: typeof DYNAMIC_POOL_SIZE_CHECK
+    maximumNumberOfWorkers?: number
   ) {
-    super(numberOfWorkers, filePath, opts, maximumNumberOfWorkers, sizeCheck)
+    super(numberOfWorkers, filePath, opts, maximumNumberOfWorkers)
   }
 
   /** @inheritDoc */
