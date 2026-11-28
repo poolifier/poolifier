@@ -299,7 +299,10 @@ for (const [workerType, PoolClass, workerFile] of [
         await cleanupRegressionPool(pool, nodes)
         throw error
       }
-      await bounded(pool.destroy(), 'Redistribution pool cleanup remained pending')
+      await bounded(
+        pool.destroy(),
+        'Redistribution pool cleanup remained pending'
+      )
     })
 
     for (const [failure, message] of [
