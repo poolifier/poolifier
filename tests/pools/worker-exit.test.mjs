@@ -267,9 +267,8 @@ for (const [workerType, PoolClass, workerFile] of [
         )
         const placements = await bounded(Promise.all(heldStarted))
         const { node: source } = placements.find(({ id }) => id === heldIds[0])
-        const [firstSurvivor, secondSurvivor] = placements.filter(
-          ({ node }) => node !== source
-        )
+        const survivors = placements.filter(({ node }) => node !== source)
+        const [firstSurvivor, secondSurvivor] = survivors
 
         // One round queues a task on each busy worker. The next task joins
         // the source queue, giving it two tasks to redistribute.
@@ -282,21 +281,17 @@ for (const [workerType, PoolClass, workerFile] of [
         )
         const second = pool.execute(secondData).catch(error => error)
         expect(source.tasksQueue.size).toBe(2)
-        expect(
-          [firstSurvivor, secondSurvivor].map(
-            ({ node }) => node.tasksQueue.size
-          )
-        ).toStrictEqual([1, 1])
+        expect(survivors.map(({ node }) => node.tasksQueue.size)).toStrictEqual(
+          [1, 1]
+        )
 
         const exit = new Promise(resolve => source.worker.once('exit', resolve))
         send(source, { exitCode: 0 })
         await bounded(exit)
         expect(await bounded(held[0])).toBeInstanceOf(Error)
-        expect(
-          [firstSurvivor, secondSurvivor].map(
-            ({ node }) => node.tasksQueue.size
-          )
-        ).toStrictEqual([2, 2])
+        expect(survivors.map(({ node }) => node.tasksQueue.size)).toStrictEqual(
+          [2, 2]
+        )
 
         send(firstSurvivor.node, { release: firstSurvivor.id })
         expect(await bounded(first)).toStrictEqual(firstData)
