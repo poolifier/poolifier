@@ -91,11 +91,10 @@ describe('Poolifier import', () => {
       '../worker-files/thread/testWorker.mjs',
       import.meta.url
     )
-    await promisify(execFile)(process.execPath, [
+    const { stdout } = await promisify(execFile)(process.execPath, [
       '--input-type=module',
       '--eval',
       `
-        import { strict as assert } from 'node:assert'
         import { fileURLToPath } from 'node:url'
 
         Object.defineProperty(Object.prototype, 'get', {
@@ -105,12 +104,19 @@ describe('Poolifier import', () => {
         const { DynamicThreadPool } = await import(${JSON.stringify(entry.href)})
           .finally(() => Reflect.deleteProperty(Object.prototype, 'get'))
         const workerFile = fileURLToPath(${JSON.stringify(workerFile.href)})
-        assert.throws(
-          () => new DynamicThreadPool(1, 1, workerFile, { startWorkers: false }),
-          { name: 'RangeError', message: /minimum pool size equal to the maximum/ }
-        )
+        let failure = null
+        try {
+          new DynamicThreadPool(1, 1, workerFile, { startWorkers: false })
+        } catch (error) {
+          failure = { name: error.name, message: error.message }
+        }
+        process.stdout.write(JSON.stringify(failure))
       `,
     ])
+    expect(JSON.parse(stdout)).toStrictEqual({
+      message: expect.stringContaining('minimum pool size equal'),
+      name: 'RangeError',
+    })
   })
 })
 
