@@ -590,7 +590,7 @@ export abstract class AbstractPool<
     checkFilePath(this.filePath)
     this.#checkPoolSize(this.minimumNumberOfWorkers)
     this.checkPoolOptions(this.opts)
-    if (DYNAMIC_POOL_SIZE_CHECK in new.target) {
+    if (DYNAMIC_POOL_SIZE_CHECK in this) {
       checkDynamicPoolSize(
         this.minimumNumberOfWorkers,
         this.maximumNumberOfWorkers

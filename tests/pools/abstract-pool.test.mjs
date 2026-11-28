@@ -224,6 +224,27 @@ describe('Abstract pool test suite', () => {
     )
   })
 
+  it('rejects equal bounds through a reflective dynamic pool wrapper', () => {
+    class WrappedPool {
+      constructor (...args) {
+        return Reflect.construct(DynamicThreadPool, args, new.target)
+      }
+
+      setupHook () {
+        throw new Error('Invalid bounds reached reflective pool setup')
+      }
+    }
+    Object.setPrototypeOf(WrappedPool.prototype, DynamicThreadPool.prototype)
+    const workerFile = './tests/worker-files/thread/testWorker.mjs'
+    expect(
+      () => new WrappedPool(1, 1, workerFile, { startWorkers: false })
+    ).toThrow(
+      new RangeError(
+        'Cannot instantiate a dynamic pool with a minimum pool size equal to the maximum pool size. Use a fixed pool instead'
+      )
+    )
+  })
+
   it('checks the execution context before dynamic bounds', () => {
     class CustomPool extends DynamicThreadPool {
       isMain () {

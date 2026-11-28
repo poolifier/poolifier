@@ -17,7 +17,9 @@ export class DynamicClusterPool<
   Response = unknown
 > extends FixedClusterPool<Data, Response> {
   static {
-    Object.defineProperty(this, DYNAMIC_POOL_SIZE_CHECK, { value: true })
+    Object.defineProperty(this.prototype, DYNAMIC_POOL_SIZE_CHECK, {
+      value: true,
+    })
   }
 
   /** @inheritDoc */
