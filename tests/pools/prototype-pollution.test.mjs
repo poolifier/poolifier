@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process'
 import cluster from 'node:cluster'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
@@ -5,6 +6,7 @@ import { existsSync, rmSync } from 'node:fs'
 import { createConnection, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
@@ -80,6 +82,36 @@ afterEach(() => {
     rmSync(marker, { force: true })
   }
   securityMarkers.clear()
+})
+
+describe('Poolifier import', () => {
+  it('keeps validating dynamic bounds with an inherited descriptor field', async () => {
+    const entry = new URL('../../lib/index.mjs', import.meta.url)
+    const workerFile = new URL(
+      '../worker-files/thread/testWorker.mjs',
+      import.meta.url
+    )
+    await promisify(execFile)(process.execPath, [
+      '--input-type=module',
+      '--eval',
+      `
+        import { strict as assert } from 'node:assert'
+        import { fileURLToPath } from 'node:url'
+
+        Object.defineProperty(Object.prototype, 'get', {
+          configurable: true,
+          value: undefined,
+        })
+        const { DynamicThreadPool } = await import(${JSON.stringify(entry.href)})
+          .finally(() => Reflect.deleteProperty(Object.prototype, 'get'))
+        const workerFile = fileURLToPath(${JSON.stringify(workerFile.href)})
+        assert.throws(
+          () => new DynamicThreadPool(1, 1, workerFile, { startWorkers: false }),
+          { name: 'RangeError', message: /minimum pool size equal to the maximum/ }
+        )
+      `,
+    ])
+  })
 })
 
 describe('Worker option prototype pollution', () => {

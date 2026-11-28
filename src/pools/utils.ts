@@ -539,7 +539,9 @@ export const DYNAMIC_POOL_SIZE_CHECK: unique symbol = Symbol(
  * @internal
  */
 export const markDynamicPoolPrototype = (prototype: object): void => {
-  Object.defineProperty(prototype, DYNAMIC_POOL_SIZE_CHECK, { value: true })
+  const descriptor = Object.create(null) as PropertyDescriptor
+  descriptor.value = true
+  Object.defineProperty(prototype, DYNAMIC_POOL_SIZE_CHECK, descriptor)
 }
 
 export const checkDynamicPoolSize = (
