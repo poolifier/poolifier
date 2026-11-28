@@ -76,7 +76,7 @@ export class DynamicClusterPool<
     filePath: string,
     opts: ClusterPoolOptions = {}
   ) {
-    checkDynamicPoolSize(min, max)
+    checkDynamicPoolSize(min, max, filePath)
     super(min, filePath, opts, max)
     this.emptyEventEmitted = false
     this.fullEventEmitted = false
