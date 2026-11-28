@@ -674,6 +674,31 @@ describe('Task lifecycle regressions', () => {
     }
   })
 
+  it('dispatches queued tasks even when a subclass uses the helper name', async () => {
+    class CustomPool extends FixedThreadPool {
+      dispatchQueuedTaskAfterCompletion () {
+        return undefined
+      }
+    }
+    const pool = new CustomPool(1, workerFile, queueOptions)
+    const gate = new SharedArrayBuffer(4)
+    const controller = new AbortController()
+    try {
+      await ready(pool)
+      const held = settle(pool.execute({ gate }, 'hold'))
+      const data = { queued: true }
+      const queued = settle(pool.execute(data, 'echo', controller.signal))
+      expect(pool.workerNodes[0].tasksQueue.size).toBe(1)
+      release(gate)
+      expect(await bounded(held)).toStrictEqual({ value: 'released' })
+      expect(await bounded(queued)).toStrictEqual({ value: data })
+    } finally {
+      release(gate)
+      controller.abort()
+      await bounded(pool.destroy())
+    }
+  })
+
   it('consumes a one-shot abort signal iterable exactly once', async () => {
     const pool = new FixedThreadPool(1, workerFile)
     try {

@@ -202,14 +202,18 @@ describe('Abstract pool test suite', () => {
         'Cannot instantiate a dynamic pool with a maximum pool size equal to zero'
       )
     )
-    expect(
-      () =>
-        new DynamicClusterPool(
-          1,
-          1,
-          './tests/worker-files/cluster/testWorker.mjs'
-        )
-    ).toThrow(
+  })
+
+  it.each([
+    ['cluster', DynamicClusterPool, './tests/worker-files/cluster/testWorker.mjs'],
+    ['thread', DynamicThreadPool, './tests/worker-files/thread/testWorker.mjs'],
+  ])('rejects equal bounds before %s pool setup', (_, Pool, workerFile) => {
+    class CustomPool extends Pool {
+      setupHook () {
+        throw new Error('Invalid bounds reached pool setup')
+      }
+    }
+    expect(() => new CustomPool(1, 1, workerFile)).toThrow(
       new RangeError(
         'Cannot instantiate a dynamic pool with a minimum pool size equal to the maximum pool size. Use a fixed pool instead'
       )

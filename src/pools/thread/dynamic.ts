@@ -1,5 +1,4 @@
 import { PoolEvents, type PoolType, PoolTypes } from '../pool.js'
-import { checkDynamicPoolSize } from '../utils.js'
 import { FixedThreadPool, type ThreadPoolOptions } from './fixed.js'
 
 /**
@@ -77,10 +76,6 @@ export class DynamicThreadPool<
     opts: ThreadPoolOptions = {}
   ) {
     super(min, filePath, opts, max)
-    checkDynamicPoolSize(
-      this.minimumNumberOfWorkers,
-      this.maximumNumberOfWorkers
-    )
     this.emptyEventEmitted = false
     this.fullEventEmitted = false
   }
