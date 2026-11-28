@@ -205,7 +205,11 @@ describe('Abstract pool test suite', () => {
   })
 
   it.each([
-    ['cluster', DynamicClusterPool, './tests/worker-files/cluster/testWorker.mjs'],
+    [
+      'cluster',
+      DynamicClusterPool,
+      './tests/worker-files/cluster/testWorker.mjs',
+    ],
     ['thread', DynamicThreadPool, './tests/worker-files/thread/testWorker.mjs'],
   ])('rejects equal bounds before %s pool setup', (_, Pool, workerFile) => {
     class CustomPool extends Pool {
