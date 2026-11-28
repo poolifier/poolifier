@@ -224,6 +224,27 @@ describe('Abstract pool test suite', () => {
     )
   })
 
+  it('checks the execution context before dynamic bounds', () => {
+    class CustomPool extends DynamicThreadPool {
+      isMain () {
+        return false
+      }
+    }
+    const workerFile = './tests/worker-files/thread/testWorker.mjs'
+    expect(() => new CustomPool(1, 1, workerFile)).toThrow(
+      new Error(
+        'Cannot start a pool from a worker with the same type as the pool'
+      )
+    )
+  })
+
+  it('checks pool options before dynamic bounds', () => {
+    const workerFile = './tests/worker-files/thread/testWorker.mjs'
+    expect(() => new DynamicThreadPool(1, 1, workerFile, null)).toThrow(
+      new TypeError('Invalid pool options: must be a plain object')
+    )
+  })
+
   it('rejects a missing dynamic maximum even when a subclass reports fixed', () => {
     class CustomPool extends DynamicThreadPool {
       get type () {

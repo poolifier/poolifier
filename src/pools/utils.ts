@@ -528,42 +528,39 @@ export const checkFilePath = (filePath: string | undefined): void => {
   }
 }
 
+/** @internal */
+export const DYNAMIC_POOL_SIZE_CHECK: unique symbol =
+  Symbol('dynamicPoolSizeCheck')
+
 export const checkDynamicPoolSize = (
   min: number,
-  max: number | undefined,
-  filePath: string
+  max: number | undefined
 ): void => {
-  // The base constructor reports invalid minimum sizes before setup.
-  if (!Number.isSafeInteger(min) || min < 0) {
-    return
-  }
-  let error: Error
   if (max == null) {
-    error = new TypeError(
+    throw new TypeError(
       'Cannot instantiate a dynamic pool without specifying the maximum pool size'
     )
-  } else if (!Number.isSafeInteger(max)) {
-    error = new TypeError(
+  }
+  if (!Number.isSafeInteger(max)) {
+    throw new TypeError(
       'Cannot instantiate a dynamic pool with a non safe integer maximum pool size'
     )
-  } else if (min > max) {
-    error = new RangeError(
+  }
+  if (min > max) {
+    throw new RangeError(
       'Cannot instantiate a dynamic pool with a maximum pool size inferior to the minimum pool size'
     )
-  } else if (max === 0) {
-    error = new RangeError(
+  }
+  if (max === 0) {
+    throw new RangeError(
       'Cannot instantiate a dynamic pool with a maximum pool size equal to zero'
     )
-  } else if (min === max) {
-    error = new RangeError(
+  }
+  if (min === max) {
+    throw new RangeError(
       'Cannot instantiate a dynamic pool with a minimum pool size equal to the maximum pool size. Use a fixed pool instead'
     )
-  } else {
-    return
   }
-  // Preserve file path error precedence without checking the path twice.
-  checkFilePath(filePath)
-  throw error
 }
 
 export const checkValidPriority = (priority: number | undefined): void => {

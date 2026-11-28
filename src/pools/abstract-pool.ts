@@ -58,11 +58,13 @@ import {
 } from './selection-strategies/selection-strategies-types.js'
 import { WorkerChoiceStrategiesContext } from './selection-strategies/worker-choice-strategies-context.js'
 import {
+  checkDynamicPoolSize,
   checkFilePath,
   checkValidPriority,
   checkValidTasksQueueOptions,
   checkValidWorkerChoiceStrategy,
   checkValidWorkerNodeKeys,
+  DYNAMIC_POOL_SIZE_CHECK,
   getDefaultTasksQueueOptions,
   getRedistributionTaskFunctionsProperties,
   normalizeMapExecuteAbortSignals,
@@ -572,12 +574,14 @@ export abstract class AbstractPool<
    * @param filePath - Path to the worker file.
    * @param opts - Options for the pool.
    * @param maximumNumberOfWorkers - Maximum number of workers that this pool manages.
+   * @param sizeCheck - Internal marker for dynamic bounds validation.
    */
   public constructor (
     protected readonly minimumNumberOfWorkers: number,
     protected readonly filePath: string,
     protected readonly opts: PoolOptions<Worker>,
-    protected readonly maximumNumberOfWorkers?: number
+    protected readonly maximumNumberOfWorkers?: number,
+    sizeCheck?: typeof DYNAMIC_POOL_SIZE_CHECK
   ) {
     if (!this.isMain()) {
       throw new Error(
@@ -588,6 +592,12 @@ export abstract class AbstractPool<
     checkFilePath(this.filePath)
     this.#checkPoolSize(this.minimumNumberOfWorkers)
     this.checkPoolOptions(this.opts)
+    if (sizeCheck === DYNAMIC_POOL_SIZE_CHECK) {
+      checkDynamicPoolSize(
+        this.minimumNumberOfWorkers,
+        this.maximumNumberOfWorkers
+      )
+    }
 
     this.chooseWorkerNode = this.chooseWorkerNode.bind(this)
     this.executeTask = this.executeTask.bind(this)

@@ -5,6 +5,7 @@ import {
 } from 'node:worker_threads'
 
 import type { MessageValue } from '../../utility-types.js'
+import type { DYNAMIC_POOL_SIZE_CHECK } from '../utils.js'
 
 import { AbstractPool } from '../abstract-pool.js'
 import { type PoolOptions, type PoolType, PoolTypes } from '../pool.js'
@@ -52,14 +53,16 @@ export class FixedThreadPool<
    * @param filePath - Path to an implementation of a `ThreadWorker` file, which can be relative or absolute.
    * @param opts - Options for this fixed thread pool.
    * @param maximumNumberOfThreads - The maximum number of threads for this pool.
+   * @param sizeCheck - Internal marker for dynamic bounds validation.
    */
   public constructor (
     numberOfThreads: number,
     filePath: string,
     opts: ThreadPoolOptions = {},
-    maximumNumberOfThreads?: number
+    maximumNumberOfThreads?: number,
+    sizeCheck?: typeof DYNAMIC_POOL_SIZE_CHECK
   ) {
-    super(numberOfThreads, filePath, opts, maximumNumberOfThreads)
+    super(numberOfThreads, filePath, opts, maximumNumberOfThreads, sizeCheck)
   }
 
   /** @inheritDoc */
