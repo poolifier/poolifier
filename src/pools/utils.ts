@@ -532,6 +532,10 @@ export const checkDynamicPoolSize = (
   min: number,
   max: number | undefined
 ): void => {
+  // The base constructor reports invalid minimum sizes before setup.
+  if (!Number.isSafeInteger(min) || min < 0) {
+    return
+  }
   if (max == null) {
     throw new TypeError(
       'Cannot instantiate a dynamic pool without specifying the maximum pool size'

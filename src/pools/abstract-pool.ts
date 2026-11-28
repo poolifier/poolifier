@@ -58,7 +58,6 @@ import {
 } from './selection-strategies/selection-strategies-types.js'
 import { WorkerChoiceStrategiesContext } from './selection-strategies/worker-choice-strategies-context.js'
 import {
-  checkDynamicPoolSize,
   checkFilePath,
   checkValidPriority,
   checkValidTasksQueueOptions,
@@ -1536,12 +1535,8 @@ export abstract class AbstractPool<
         'Cannot instantiate a pool with a negative number of workers'
       )
     }
-    const type = this.type
-    if (type === PoolTypes.fixed && minimumNumberOfWorkers === 0) {
+    if (this.type === PoolTypes.fixed && minimumNumberOfWorkers === 0) {
       throw new RangeError('Cannot instantiate a fixed pool with zero worker')
-    }
-    if (type === PoolTypes.dynamic) {
-      checkDynamicPoolSize(minimumNumberOfWorkers, this.maximumNumberOfWorkers)
     }
   }
 

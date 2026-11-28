@@ -157,7 +157,7 @@ describe('Abstract pool test suite', () => {
     expect(
       () =>
         new DynamicThreadPool(
-          0.5,
+          1.5,
           1,
           './tests/worker-files/thread/testWorker.mjs'
         )
@@ -222,6 +222,39 @@ describe('Abstract pool test suite', () => {
         'Cannot instantiate a dynamic pool with a minimum pool size equal to the maximum pool size. Use a fixed pool instead'
       )
     )
+  })
+
+  it('rejects a missing dynamic maximum even when a subclass reports fixed', () => {
+    class CustomPool extends DynamicThreadPool {
+      get type () {
+        return PoolTypes.fixed
+      }
+
+      setupHook () {
+        throw new Error('Invalid bounds reached pool setup')
+      }
+    }
+    const workerFile = './tests/worker-files/thread/testWorker.mjs'
+    expect(() => new CustomPool(1, undefined, workerFile)).toThrow(
+      new TypeError(
+        'Cannot instantiate a dynamic pool without specifying the maximum pool size'
+      )
+    )
+  })
+
+  it('does not apply dynamic bounds to a fixed constructor with a custom type', () => {
+    class CustomPool extends FixedThreadPool {
+      get type () {
+        return PoolTypes.dynamic
+      }
+    }
+    const pool = new CustomPool(
+      1,
+      './tests/worker-files/thread/testWorker.mjs',
+      { startWorkers: false },
+      1
+    )
+    expect(pool.info.maxSize).toBe(1)
   })
 
   it('Verify that pool options are checked', async () => {

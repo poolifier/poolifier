@@ -1,4 +1,5 @@
 import { PoolEvents, type PoolType, PoolTypes } from '../pool.js'
+import { checkDynamicPoolSize } from '../utils.js'
 import { type ClusterPoolOptions, FixedClusterPool } from './fixed.js'
 
 /**
@@ -75,6 +76,7 @@ export class DynamicClusterPool<
     filePath: string,
     opts: ClusterPoolOptions = {}
   ) {
+    checkDynamicPoolSize(min, max)
     super(min, filePath, opts, max)
     this.emptyEventEmitted = false
     this.fullEventEmitted = false
