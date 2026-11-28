@@ -253,20 +253,23 @@ for (const [workerType, PoolClass, workerFile] of [
         },
       })
       const nodes = [...pool.workerNodes]
-      const [firstSurvivor, source, secondSurvivor] = nodes
       try {
-        // Round robin advances from key 0 before the first dispatch.
-        const heldIds = ['source', 'second-survivor', 'first-survivor']
-        const heldStarted = [
-          started(source, heldIds[0]),
-          started(secondSurvivor, heldIds[1]),
-          started(firstSurvivor, heldIds[2]),
-        ]
+        const heldIds = ['source', 'held-a', 'held-b']
+        const heldStarted = nodes.map(async node => {
+          const { started: id } = await waitForMessage(node.worker, message =>
+            heldIds.includes(message.started)
+          )
+          return { id, node }
+        })
         const heldData = heldIds.map(id => ({ id, wait: true }))
         const held = heldData.map(data =>
           pool.execute(data).catch(error => error)
         )
-        await bounded(Promise.all(heldStarted))
+        const placements = await bounded(Promise.all(heldStarted))
+        const { node: source } = placements.find(({ id }) => id === heldIds[0])
+        const [firstSurvivor, secondSurvivor] = placements.filter(
+          ({ node }) => node !== source
+        )
 
         // One round queues a task on each busy worker. The next task joins
         // the source queue, giving it two tasks to redistribute.
@@ -278,25 +281,36 @@ for (const [workerType, PoolClass, workerFile] of [
           pool.execute(data).catch(error => error)
         )
         const second = pool.execute(secondData).catch(error => error)
-        expect(nodes.map(node => node.tasksQueue.size)).toStrictEqual([1, 2, 1])
+        expect(source.tasksQueue.size).toBe(2)
+        expect(
+          [firstSurvivor, secondSurvivor].map(({ node }) => node.tasksQueue.size)
+        ).toStrictEqual([1, 1])
 
         const exit = new Promise(resolve => source.worker.once('exit', resolve))
         send(source, { exitCode: 0 })
         await bounded(exit)
         expect(await bounded(held[0])).toBeInstanceOf(Error)
         expect(
-          [firstSurvivor, secondSurvivor].map(node => node.tasksQueue.size)
+          [firstSurvivor, secondSurvivor].map(({ node }) => node.tasksQueue.size)
         ).toStrictEqual([2, 2])
 
-        send(firstSurvivor, { release: 'first-survivor' })
+        send(firstSurvivor.node, { release: firstSurvivor.id })
         expect(await bounded(first)).toStrictEqual(firstData)
-        send(secondSurvivor, { release: 'second-survivor' })
+        send(secondSurvivor.node, { release: secondSurvivor.id })
         expect(await bounded(second)).toStrictEqual(secondData)
         expect(
           await bounded(Promise.all([...held.slice(1), ...fillers]))
         ).toStrictEqual([...heldData.slice(1), ...fillerData])
       } catch (error) {
-        await cleanupRegressionPool(pool, nodes)
+        try {
+          await cleanupRegressionPool(pool, nodes)
+        } catch (cleanupError) {
+          throw new AggregateError(
+            [error, cleanupError],
+            'Redistribution scenario and cleanup both failed',
+            { cause: cleanupError }
+          )
+        }
         throw error
       }
       await bounded(
