@@ -283,7 +283,9 @@ for (const [workerType, PoolClass, workerFile] of [
         const second = pool.execute(secondData).catch(error => error)
         expect(source.tasksQueue.size).toBe(2)
         expect(
-          [firstSurvivor, secondSurvivor].map(({ node }) => node.tasksQueue.size)
+          [firstSurvivor, secondSurvivor].map(
+            ({ node }) => node.tasksQueue.size
+          )
         ).toStrictEqual([1, 1])
 
         const exit = new Promise(resolve => source.worker.once('exit', resolve))
@@ -291,7 +293,9 @@ for (const [workerType, PoolClass, workerFile] of [
         await bounded(exit)
         expect(await bounded(held[0])).toBeInstanceOf(Error)
         expect(
-          [firstSurvivor, secondSurvivor].map(({ node }) => node.tasksQueue.size)
+          [firstSurvivor, secondSurvivor].map(
+            ({ node }) => node.tasksQueue.size
+          )
         ).toStrictEqual([2, 2])
 
         send(firstSurvivor.node, { release: firstSurvivor.id })
