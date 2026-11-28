@@ -533,6 +533,15 @@ export const DYNAMIC_POOL_SIZE_CHECK: unique symbol = Symbol(
   'dynamicPoolSizeCheck'
 )
 
+/**
+ * Marks instances inheriting from a dynamic pool prototype for bounds validation.
+ * @param prototype - A dynamic pool's prototype.
+ * @internal
+ */
+export const markDynamicPoolPrototype = (prototype: object): void => {
+  Object.defineProperty(prototype, DYNAMIC_POOL_SIZE_CHECK, { value: true })
+}
+
 export const checkDynamicPoolSize = (
   min: number,
   max: number | undefined

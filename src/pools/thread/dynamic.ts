@@ -1,5 +1,5 @@
 import { PoolEvents, type PoolType, PoolTypes } from '../pool.js'
-import { DYNAMIC_POOL_SIZE_CHECK } from '../utils.js'
+import { markDynamicPoolPrototype } from '../utils.js'
 import { FixedThreadPool, type ThreadPoolOptions } from './fixed.js'
 
 /**
@@ -17,9 +17,7 @@ export class DynamicThreadPool<
   Response = unknown
 > extends FixedThreadPool<Data, Response> {
   static {
-    Object.defineProperty(this.prototype, DYNAMIC_POOL_SIZE_CHECK, {
-      value: true,
-    })
+    markDynamicPoolPrototype(this.prototype)
   }
 
   /** @inheritDoc */

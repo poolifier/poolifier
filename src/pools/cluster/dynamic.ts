@@ -1,5 +1,5 @@
 import { PoolEvents, type PoolType, PoolTypes } from '../pool.js'
-import { DYNAMIC_POOL_SIZE_CHECK } from '../utils.js'
+import { markDynamicPoolPrototype } from '../utils.js'
 import { type ClusterPoolOptions, FixedClusterPool } from './fixed.js'
 
 /**
@@ -17,9 +17,7 @@ export class DynamicClusterPool<
   Response = unknown
 > extends FixedClusterPool<Data, Response> {
   static {
-    Object.defineProperty(this.prototype, DYNAMIC_POOL_SIZE_CHECK, {
-      value: true,
-    })
+    markDynamicPoolPrototype(this.prototype)
   }
 
   /** @inheritDoc */
