@@ -295,14 +295,11 @@ for (const [workerType, PoolClass, workerFile] of [
         expect(
           await bounded(Promise.all([...held.slice(1), ...fillers]))
         ).toStrictEqual([...heldData.slice(1), ...fillerData])
-        await bounded(
-          pool.destroy(),
-          'Redistribution pool cleanup remained pending'
-        )
       } catch (error) {
         await cleanupRegressionPool(pool, nodes)
         throw error
       }
+      await bounded(pool.destroy(), 'Redistribution pool cleanup remained pending')
     })
 
     for (const [failure, message] of [
