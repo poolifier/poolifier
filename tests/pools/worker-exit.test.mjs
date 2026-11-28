@@ -262,8 +262,9 @@ for (const [workerType, PoolClass, workerFile] of [
           started(secondSurvivor, heldIds[1]),
           started(firstSurvivor, heldIds[2]),
         ]
-        const held = heldIds.map(id =>
-          pool.execute({ id, wait: true }).catch(error => error)
+        const heldData = heldIds.map(id => ({ id, wait: true }))
+        const held = heldData.map(data =>
+          pool.execute(data).catch(error => error)
         )
         await bounded(Promise.all(heldStarted))
 
@@ -272,8 +273,9 @@ for (const [workerType, PoolClass, workerFile] of [
         const firstData = { id: 'first-migration' }
         const secondData = { id: 'second-migration' }
         const first = pool.execute(firstData).catch(error => error)
-        const fillers = ['first-filler', 'second-filler'].map(id =>
-          pool.execute({ id }).catch(error => error)
+        const fillerData = [{ id: 'first-filler' }, { id: 'second-filler' }]
+        const fillers = fillerData.map(data =>
+          pool.execute(data).catch(error => error)
         )
         const second = pool.execute(secondData).catch(error => error)
         expect(nodes.map(node => node.tasksQueue.size)).toStrictEqual([1, 2, 1])
@@ -290,9 +292,16 @@ for (const [workerType, PoolClass, workerFile] of [
         expect(await bounded(first)).toStrictEqual(firstData)
         send(secondSurvivor, { release: 'second-survivor' })
         expect(await bounded(second)).toStrictEqual(secondData)
-        await bounded(Promise.all([...held.slice(1), ...fillers]))
-      } finally {
+        expect(
+          await bounded(Promise.all([...held.slice(1), ...fillers]))
+        ).toStrictEqual([...heldData.slice(1), ...fillerData])
+        await bounded(
+          pool.destroy(),
+          'Redistribution pool cleanup remained pending'
+        )
+      } catch (error) {
         await cleanupRegressionPool(pool, nodes)
+        throw error
       }
     })
 
