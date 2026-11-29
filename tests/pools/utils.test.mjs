@@ -623,9 +623,10 @@ parentPort.postMessage({
   it('keeps measurement extrema usable after a NaN sample', () => {
     const statistics = { history: new CircularBuffer(MeasurementHistorySize) }
     const requirements = { aggregate: true, average: false, median: false }
-    for (const value of [5, NaN, 7]) {
-      updateMeasurementStatistics(statistics, requirements, value)
-    }
+    updateMeasurementStatistics(statistics, requirements, 5)
+    updateMeasurementStatistics(statistics, requirements, NaN)
+    expect(statistics).toMatchObject({ maximum: 5, minimum: 5 })
+    updateMeasurementStatistics(statistics, requirements, 7)
     expect(statistics).toMatchObject({ maximum: 7, minimum: 5 })
   })
 
