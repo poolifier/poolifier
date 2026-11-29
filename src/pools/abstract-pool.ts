@@ -1553,7 +1553,7 @@ export abstract class AbstractPool<
   #completeWorkerTaskFunctionBootstrap (
     workerNode: IWorkerNode<Worker, Data>,
     workerNodeKey: number,
-    ready: boolean
+    bootstrap: { ready: boolean }
   ): void {
     // Keep strategies needed by ready peers while this worker becomes selectable.
     const workerChoiceStrategies = this.getWorkerChoiceStrategies(
@@ -1579,7 +1579,7 @@ export abstract class AbstractPool<
       workerChoiceStrategies
     )
     this.sendStatisticsMessageToWorker(workerNodeKey)
-    workerNode.info.ready = ready
+    workerNode.info.ready = bootstrap.ready
     this.checkAndEmitReadyEvent()
     this.scheduleTaskStealing()
   }
@@ -2939,7 +2939,7 @@ export abstract class AbstractPool<
       this.#completeWorkerTaskFunctionBootstrap(
         workerNode,
         workerNodeKey,
-        bootstrap.ready
+        bootstrap
       )
     } catch (error) {
       // Retired bootstraps no longer block waiting submissions.
