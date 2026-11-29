@@ -46,7 +46,10 @@ describe('Abstract pool test suite', () => {
     await pool.destroy()
   })
 
-  it('seeds a replacement from valid worker aggregates', async () => {
+  it.each([
+    [NaN, 10],
+    [10, NaN],
+  ])('seeds a replacement from %s and %s', async (first, second) => {
     const pool = new FixedThreadPool(
       3,
       './tests/worker-files/thread/testWorker.mjs',
@@ -54,9 +57,9 @@ describe('Abstract pool test suite', () => {
     )
     try {
       await waitPoolEvents(pool, PoolEvents.ready, 1)
-      const [invalid, healthy, retiring] = pool.workerNodes
-      invalid.usage.runTime.aggregate = NaN
-      healthy.usage.runTime.aggregate = 10
+      const [firstWorker, secondWorker, retiring] = pool.workerNodes
+      firstWorker.usage.runTime.aggregate = first
+      secondWorker.usage.runTime.aggregate = second
       await retiring.worker.terminate()
       const replacement = pool.workerNodes[2]
       expect(replacement).not.toBe(retiring)
