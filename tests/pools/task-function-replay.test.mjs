@@ -152,6 +152,8 @@ describe('Runtime task function replay', () => {
       { startWorkers: false }
     )
     await bounded(pool.addTaskFunction('runtime', () => 42))
+    const errors = []
+    pool.emitter.on(PoolEvents.error, error => errors.push(error))
     try {
       pool.start()
       const bootstrap = pool.workerTaskFunctionBootstraps.get(
@@ -164,6 +166,7 @@ describe('Runtime task function replay', () => {
     } finally {
       await bounded(pool.destroy())
     }
+    expect(errors).toEqual([])
   })
 
   it('preserves a ready survivor strategy when a replacement restores its functions', async () => {
