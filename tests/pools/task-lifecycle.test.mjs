@@ -884,6 +884,11 @@ describe('Task lifecycle regressions', () => {
             throw new Error('Then getter failure')
           },
         }))
+        await pool.addTaskFunction('throwingThen', () => ({
+          then () {
+            throw new Error('Then invocation failure')
+          },
+        }))
         const signal = abortable ? new AbortController().signal : undefined
         expect(await bounded(pool.execute({}, 'thenable', signal))).toEqual({
           reads: 1,
@@ -892,6 +897,9 @@ describe('Task lifecycle regressions', () => {
         await expect(
           bounded(pool.execute({}, 'badThen', signal))
         ).rejects.toThrow('Then getter failure')
+        await expect(
+          bounded(pool.execute({}, 'throwingThen', signal))
+        ).rejects.toThrow('Then invocation failure')
         expect(await bounded(pool.execute({ next: true }, 'echo'))).toEqual({
           next: true,
         })
