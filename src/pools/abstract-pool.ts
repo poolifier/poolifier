@@ -2634,28 +2634,31 @@ export abstract class AbstractPool<
   private initWorkerNodeUsage (workerNode: IWorkerNode<Worker, Data>): void {
     const taskStatisticsRequirements =
       this.workerChoiceStrategiesContext?.getTaskStatisticsRequirements()
+    const minimumAggregate = (
+      getAggregate: (node: IWorkerNode<Worker, Data>) => number | undefined
+    ): number => {
+      let minimum = Number.POSITIVE_INFINITY
+      for (const node of this.workerNodes) {
+        const aggregate = getAggregate(node)
+        if (aggregate != null && !Number.isNaN(aggregate)) {
+          minimum = Math.min(minimum, aggregate)
+        }
+      }
+      return minimum
+    }
     if (taskStatisticsRequirements?.runTime.aggregate === true) {
-      workerNode.usage.runTime.aggregate = min(
-        ...this.workerNodes.map(
-          workerNode =>
-            workerNode.usage.runTime.aggregate ?? Number.POSITIVE_INFINITY
-        )
+      workerNode.usage.runTime.aggregate = minimumAggregate(
+        node => node.usage.runTime.aggregate
       )
     }
     if (taskStatisticsRequirements?.waitTime.aggregate === true) {
-      workerNode.usage.waitTime.aggregate = min(
-        ...this.workerNodes.map(
-          workerNode =>
-            workerNode.usage.waitTime.aggregate ?? Number.POSITIVE_INFINITY
-        )
+      workerNode.usage.waitTime.aggregate = minimumAggregate(
+        node => node.usage.waitTime.aggregate
       )
     }
     if (taskStatisticsRequirements?.elu.aggregate === true) {
-      workerNode.usage.elu.active.aggregate = min(
-        ...this.workerNodes.map(
-          workerNode =>
-            workerNode.usage.elu.active.aggregate ?? Number.POSITIVE_INFINITY
-        )
+      workerNode.usage.elu.active.aggregate = minimumAggregate(
+        node => node.usage.elu.active.aggregate
       )
     }
   }

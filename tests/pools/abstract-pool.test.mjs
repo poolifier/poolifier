@@ -46,6 +46,26 @@ describe('Abstract pool test suite', () => {
     await pool.destroy()
   })
 
+  it('seeds a replacement from valid worker aggregates', async () => {
+    const pool = new FixedThreadPool(
+      3,
+      './tests/worker-files/thread/testWorker.mjs',
+      { workerChoiceStrategy: WorkerChoiceStrategies.LEAST_BUSY }
+    )
+    try {
+      await waitPoolEvents(pool, PoolEvents.ready, 1)
+      const [invalid, healthy, retiring] = pool.workerNodes
+      invalid.usage.runTime.aggregate = NaN
+      healthy.usage.runTime.aggregate = 10
+      await retiring.worker.terminate()
+      const replacement = pool.workerNodes[2]
+      expect(replacement).not.toBe(retiring)
+      expect(replacement.usage.runTime.aggregate).toBe(10)
+    } finally {
+      await pool.destroy()
+    }
+  })
+
   it('Verify that pool cannot be created from a non main thread/process', () => {
     expect(
       () =>

@@ -1087,14 +1087,16 @@ const updateMeasurementStatistics = (
   ) {
     measurementStatistics.aggregate =
       (measurementStatistics.aggregate ?? 0) + measurementValue
-    measurementStatistics.minimum = Math.min(
-      measurementValue,
-      measurementStatistics.minimum ?? Number.POSITIVE_INFINITY
-    )
-    measurementStatistics.maximum = Math.max(
-      measurementValue,
-      measurementStatistics.maximum ?? Number.NEGATIVE_INFINITY
-    )
+    if (!Number.isNaN(measurementValue)) {
+      measurementStatistics.minimum = Math.min(
+        measurementValue,
+        measurementStatistics.minimum ?? Number.POSITIVE_INFINITY
+      )
+      measurementStatistics.maximum = Math.max(
+        measurementValue,
+        measurementStatistics.maximum ?? Number.NEGATIVE_INFINITY
+      )
+    }
     if (measurementRequirements.average || measurementRequirements.median) {
       measurementStatistics.history.put(measurementValue)
       if (measurementRequirements.average) {
