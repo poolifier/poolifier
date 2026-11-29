@@ -3237,6 +3237,23 @@ export abstract class AbstractPool<
       }
     }
     const workerIds = responsesReceived.keys()
+    const retireUnsentTargets = (workerId: number | undefined): void => {
+      // Retain listeners for requests already sent, but retire unsent targets.
+      if (
+        responsesReceived.has(workerId) &&
+        responsesReceived.get(workerId) == null
+      ) {
+        --remainingResponses
+      }
+      responsesReceived.delete(workerId)
+      for (const unsentWorkerId of workerIds) {
+        if (responsesReceived.get(unsentWorkerId) == null) {
+          --remainingResponses
+        }
+        responsesReceived.delete(unsentWorkerId)
+      }
+      complete()
+    }
     for (const workerId of workerIds) {
       try {
         const workerNodeKey = this.getWorkerNodeKeyByWorkerId(workerId)
@@ -3266,21 +3283,7 @@ export abstract class AbstractPool<
       } catch (error) {
         sendError = error
         sendFailed = true
-        // Retain listeners for requests already sent, but retire unsent targets.
-        if (
-          responsesReceived.has(workerId) &&
-          responsesReceived.get(workerId) == null
-        ) {
-          --remainingResponses
-        }
-        responsesReceived.delete(workerId)
-        for (const unsentWorkerId of workerIds) {
-          if (responsesReceived.get(unsentWorkerId) == null) {
-            --remainingResponses
-          }
-          responsesReceived.delete(unsentWorkerId)
-        }
-        complete()
+        retireUnsentTargets(workerId)
         break
       }
     }
