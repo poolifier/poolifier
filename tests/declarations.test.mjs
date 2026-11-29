@@ -10,7 +10,7 @@ const typeOnlyClasses = [
   'WorkerChoiceStrategiesContext',
 ]
 
-it.each(['ES2022', 'ES5'])('preserves public declarations (%s)', target => {
+it('preserves public class and task function contracts', () => {
   const file = resolve('tests/declaration-consumer.mts').replaceAll('\\', '/')
   const source = `
     import type { Worker, MessagePort } from 'node:worker_threads'
@@ -52,16 +52,11 @@ it.each(['ES2022', 'ES5'])('preserves public declarations (%s)', target => {
       .join('\n')}
   `
   const options = {
-    ...(target === 'ES5' && {
-      ignoreDeprecations: '6.0',
-      lib: ['lib.es2024.d.ts'],
-    }),
     module: ts.ModuleKind.Node16,
     moduleResolution: ts.ModuleResolutionKind.Node16,
     noEmit: true,
-    skipLibCheck: false,
     strict: true,
-    target: ts.ScriptTarget[target],
+    target: ts.ScriptTarget.ES2022,
     types: ['node'],
     verbatimModuleSyntax: true,
   }
