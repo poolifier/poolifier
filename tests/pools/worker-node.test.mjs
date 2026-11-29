@@ -447,14 +447,13 @@ describe('Worker node test suite', () => {
   })
 
   it('Worker node getTaskFunctionWorkerUsage()', () => {
-    expect(() =>
+    const getUsage = () =>
       threadWorkerNode.getTaskFunctionWorkerUsage('invalidTaskFunction')
-    ).toThrow(
-      expect.objectContaining({
-        message:
-          "Cannot get task function worker usage for task function name 'invalidTaskFunction' when task function properties list is not yet defined",
-        name: 'TypeError',
-      })
+    expect(getUsage).toThrow(TypeError)
+    expect(getUsage).toThrow(
+      new TypeError(
+        "Cannot get task function worker usage for task function name 'invalidTaskFunction' when task function properties list is not yet defined"
+      )
     )
     threadWorkerNode.info.taskFunctionsProperties = [
       { name: DEFAULT_TASK_NAME },
