@@ -669,9 +669,6 @@ export abstract class AbstractPool<
       taskFunctionProperties: buildTaskFunctionProperties(name, definition),
     } satisfies MessageValue<Data>
     return await this.queueTaskFunctionOperation(async () => {
-      while (this.workerTaskFunctionBootstraps.size > 0) {
-        await this.waitForWorkerTaskFunctionBootstraps()
-      }
       this.beginTaskFunctionOperation()
       try {
         const opResult = await this.sendTaskFunctionOperationToWorkers(message)
@@ -839,15 +836,7 @@ export abstract class AbstractPool<
 
   /** @inheritDoc */
   public async removeTaskFunction (name: string): Promise<boolean> {
-    return await this.queueTaskFunctionOperation(async () => {
-      if (!this.taskFunctions.has(name)) {
-        throw new Error(
-          'Cannot remove a task function not handled on the pool side'
-        )
-      }
-      while (this.workerTaskFunctionBootstraps.size > 0) {
-        await this.waitForWorkerTaskFunctionBootstraps()
-      }
+    const operation = async (): Promise<boolean> => {
       this.beginTaskFunctionOperation()
       try {
         const opResult = await this.sendTaskFunctionOperationToWorkers({
@@ -872,15 +861,19 @@ export abstract class AbstractPool<
       } finally {
         this.endTaskFunctionOperation()
       }
+    }
+    return await this.queueTaskFunctionOperation(operation, () => {
+      if (!this.taskFunctions.has(name)) {
+        throw new Error(
+          'Cannot remove a task function not handled on the pool side'
+        )
+      }
     })
   }
 
   /** @inheritDoc */
   public async setDefaultTaskFunction (name: string): Promise<boolean> {
     return await this.queueTaskFunctionOperation(async () => {
-      while (this.workerTaskFunctionBootstraps.size > 0) {
-        await this.waitForWorkerTaskFunctionBootstraps()
-      }
       this.beginTaskFunctionOperation()
       try {
         const hadTargets = this.workerNodes.length > 0
@@ -2813,10 +2806,16 @@ export abstract class AbstractPool<
   }
 
   private queueTaskFunctionOperation (
-    operation: () => Promise<boolean>
+    operation: () => Promise<boolean>,
+    validate?: () => void
   ): Promise<boolean> {
     const result = (this.taskFunctionOperationsQueue ?? Promise.resolve()).then(
       async () => {
+        validate?.()
+        // A worker can start replay before this callback resumes after draining.
+        while (this.workerTaskFunctionBootstraps.size > 0) {
+          await this.waitForWorkerTaskFunctionBootstraps()
+        }
         const result = await operation()
         await this.retryFailedWorkerTaskFunctionBootstraps()
         return result
