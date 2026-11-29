@@ -162,7 +162,10 @@ export const secureRandom = (): number => {
  * @internal
  */
 export const min = (...args: number[]): number =>
-  args.reduce((minimum, num) => Math.min(minimum, num), Number.POSITIVE_INFINITY)
+  args.reduce(
+    (minimum, num) => Math.min(minimum, num),
+    Number.POSITIVE_INFINITY
+  )
 
 /**
  * Returns the maximum of the given numbers.
@@ -172,7 +175,10 @@ export const min = (...args: number[]): number =>
  * @internal
  */
 export const max = (...args: number[]): number =>
-  args.reduce((maximum, num) => Math.max(maximum, num), Number.NEGATIVE_INFINITY)
+  args.reduce(
+    (maximum, num) => Math.max(maximum, num),
+    Number.NEGATIVE_INFINITY
+  )
 
 /**
  * Wraps a function so that it can only be called once.
