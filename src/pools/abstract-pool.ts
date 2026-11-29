@@ -1263,15 +1263,7 @@ export abstract class AbstractPool<
           | Map<UUID, PromiseResponseWrapper<Response>>
           | undefined
         if (settlingTasks) {
-          const workerNodeKey = this.workerNodes.indexOf(workerNode)
-          for (const [taskId, promiseResponse] of this.promiseResponseMap) {
-            if (promiseResponse.workerNodeKey === workerNodeKey) {
-              workerNodeTasks ??= new Map()
-              workerNodeTasks.set(taskId, promiseResponse)
-            }
-          }
-        }
-        if (settlingTasks) {
+          workerNodeTasks = this.capturePendingWorkerTasks(workerNode)
           this.taskDequeuingEventsDeferred = true
         }
         this.removeWorkerNode(workerNode)
@@ -1729,6 +1721,20 @@ export abstract class AbstractPool<
       !this.failedWorkerTaskFunctionBootstraps.has(workerNode) &&
       !this.terminatingWorkerNodes.has(workerNode)
     )
+  }
+
+  private capturePendingWorkerTasks (
+    workerNode: IWorkerNode<Worker, Data>
+  ): Map<UUID, PromiseResponseWrapper<Response>> | undefined {
+    const workerNodeKey = this.workerNodes.indexOf(workerNode)
+    let workerNodeTasks: Map<UUID, PromiseResponseWrapper<Response>> | undefined
+    for (const [taskId, promiseResponse] of this.promiseResponseMap) {
+      if (promiseResponse.workerNodeKey === workerNodeKey) {
+        workerNodeTasks ??= new Map()
+        workerNodeTasks.set(taskId, promiseResponse)
+      }
+    }
+    return workerNodeTasks
   }
 
   private captureTaskResponses (
