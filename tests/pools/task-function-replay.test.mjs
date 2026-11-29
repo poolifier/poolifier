@@ -830,9 +830,12 @@ describe('Runtime task function replay', () => {
   )
 
   it('wakes already-waiting executions when their eligible worker finishes replay', async () => {
+    class CustomPool extends FixedThreadPool {
+      raceWorkerTaskFunctionBootstraps = false
+    }
     const replayGates = [new SharedArrayBuffer(4), new SharedArrayBuffer(4)]
     const replayBlocked = Promise.withResolvers()
-    const pool = new FixedThreadPool(
+    const pool = new CustomPool(
       2,
       './tests/worker-files/thread/taskLifecycleWorker.mjs',
       {
