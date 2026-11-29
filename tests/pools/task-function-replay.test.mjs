@@ -283,6 +283,33 @@ describe('Runtime task function replay', () => {
     }
   })
 
+  it('rejects removal of a missing task function before replay finishes', async () => {
+    const replayGate = new SharedArrayBuffer(4)
+    const replayBlocked = Promise.withResolvers()
+    const pool = new FixedThreadPool(
+      1,
+      './tests/worker-files/thread/taskLifecycleWorker.mjs',
+      {
+        messageHandler: message => {
+          if (message.replayBlocked) replayBlocked.resolve()
+        },
+        startWorkers: false,
+        workerOptions: { workerData: { replayGate } },
+      }
+    )
+    await bounded(pool.addTaskFunction('runtime', data => data))
+    pool.start()
+    try {
+      await bounded(replayBlocked.promise)
+      await expect(bounded(pool.removeTaskFunction('missing'))).rejects.toThrow(
+        'Cannot remove a task function not handled on the pool side'
+      )
+    } finally {
+      release(replayGate)
+      await bounded(pool.destroy())
+    }
+  })
+
   it.each(['remove', 'default'])(
     'waits for workers created while resuming a %s operation',
     async operation => {
