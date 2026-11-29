@@ -1,5 +1,5 @@
 import { PoolEvents, type PoolType, PoolTypes } from '../pool.js'
-import { checkDynamicPoolSize } from '../utils.js'
+import { markDynamicPoolPrototype } from '../utils.js'
 import { FixedThreadPool, type ThreadPoolOptions } from './fixed.js'
 
 /**
@@ -16,6 +16,10 @@ export class DynamicThreadPool<
   Data = unknown,
   Response = unknown
 > extends FixedThreadPool<Data, Response> {
+  static {
+    markDynamicPoolPrototype(this.prototype)
+  }
+
   /** @inheritDoc */
   protected override get backPressure (): boolean {
     return this.full && this.internalBackPressure()
@@ -77,10 +81,6 @@ export class DynamicThreadPool<
     opts: ThreadPoolOptions = {}
   ) {
     super(min, filePath, opts, max)
-    checkDynamicPoolSize(
-      this.minimumNumberOfWorkers,
-      this.maximumNumberOfWorkers
-    )
     this.emptyEventEmitted = false
     this.fullEventEmitted = false
   }

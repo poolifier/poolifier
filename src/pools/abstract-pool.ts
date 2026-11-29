@@ -58,13 +58,17 @@ import {
 } from './selection-strategies/selection-strategies-types.js'
 import { WorkerChoiceStrategiesContext } from './selection-strategies/worker-choice-strategies-context.js'
 import {
+  checkDynamicPoolSize,
   checkFilePath,
   checkValidPriority,
   checkValidTasksQueueOptions,
   checkValidWorkerChoiceStrategy,
   checkValidWorkerNodeKeys,
+  DYNAMIC_POOL_SIZE_CHECK,
   getDefaultTasksQueueOptions,
+  getRedistributionTaskFunctionsProperties,
   normalizeMapExecuteAbortSignals,
+  selectRedistributionDestinationWorkerNodeKey,
   selectStealSourceWorkerNode,
   updateEluWorkerUsage,
   updateRunTimeWorkerUsage,
@@ -584,8 +588,14 @@ export abstract class AbstractPool<
     }
     this.checkPoolType()
     checkFilePath(this.filePath)
-    this.checkMinimumNumberOfWorkers(this.minimumNumberOfWorkers)
+    this.#checkMinimumNumberOfWorkers(this.minimumNumberOfWorkers)
     this.checkPoolOptions(this.opts)
+    if (DYNAMIC_POOL_SIZE_CHECK in this) {
+      checkDynamicPoolSize(
+        this.minimumNumberOfWorkers,
+        this.maximumNumberOfWorkers
+      )
+    }
 
     this.chooseWorkerNode = this.chooseWorkerNode.bind(this)
     this.executeTask = this.executeTask.bind(this)
@@ -1517,6 +1527,80 @@ export abstract class AbstractPool<
     }
   }
 
+  #checkMinimumNumberOfWorkers (
+    minimumNumberOfWorkers: number | undefined
+  ): void {
+    if (minimumNumberOfWorkers == null) {
+      throw new Error(
+        'Cannot instantiate a pool without specifying the number of workers'
+      )
+    }
+    if (!Number.isSafeInteger(minimumNumberOfWorkers)) {
+      throw new TypeError(
+        'Cannot instantiate a pool with a non safe integer number of workers'
+      )
+    }
+    if (minimumNumberOfWorkers < 0) {
+      throw new RangeError(
+        'Cannot instantiate a pool with a negative number of workers'
+      )
+    }
+    if (this.type === PoolTypes.fixed && minimumNumberOfWorkers === 0) {
+      throw new RangeError('Cannot instantiate a fixed pool with zero worker')
+    }
+  }
+
+  #dispatchQueuedTaskAfterCompletion (
+    workerNode: IWorkerNode<Worker, Data>,
+    workerNodeKey: number
+  ): number | undefined {
+    while (
+      !this.isWorkerNodeBusy(workerNodeKey) &&
+      this.tasksQueueSize(workerNodeKey) > 0
+    ) {
+      if (
+        this.executeTask(
+          workerNodeKey,
+          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+          this.dequeueTask(workerNodeKey)!
+        )
+      ) {
+        break
+      }
+      // Rejection callbacks can synchronously change pool and worker state.
+      workerNodeKey = this.workerNodes.indexOf(workerNode)
+      if (
+        workerNodeKey === -1 ||
+        !this.started ||
+        this.destroying ||
+        !workerNode.info.ready ||
+        !this.opts.enableTasksQueue
+      ) {
+        return
+      }
+    }
+    return workerNodeKey
+  }
+
+  #hasEligibleWorkerNode (
+    eligibleWorkerNodeKeys: ReadonlySet<number> | undefined
+  ): boolean {
+    for (
+      let workerNodeKey = 0;
+      workerNodeKey < this.workerNodes.length;
+      ++workerNodeKey
+    ) {
+      if (
+        this.workerNodes[workerNodeKey].info.ready &&
+        (eligibleWorkerNodeKeys == null ||
+          eligibleWorkerNodeKeys.has(workerNodeKey))
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+
   private readonly abortTask = (eventDetail: WorkerNodeEventDetail): void => {
     if (!this.started) {
       return
@@ -1702,29 +1786,6 @@ export abstract class AbstractPool<
     }
   }
 
-  private checkMinimumNumberOfWorkers (
-    minimumNumberOfWorkers: number | undefined
-  ): void {
-    if (minimumNumberOfWorkers == null) {
-      throw new Error(
-        'Cannot instantiate a pool without specifying the number of workers'
-      )
-    }
-    if (!Number.isSafeInteger(minimumNumberOfWorkers)) {
-      throw new TypeError(
-        'Cannot instantiate a pool with a non safe integer number of workers'
-      )
-    }
-    if (minimumNumberOfWorkers < 0) {
-      throw new RangeError(
-        'Cannot instantiate a pool with a negative number of workers'
-      )
-    }
-    if (this.type === PoolTypes.fixed && minimumNumberOfWorkers === 0) {
-      throw new RangeError('Cannot instantiate a fixed pool with zero worker')
-    }
-  }
-
   private checkPoolOptions (opts: PoolOptions<Worker>): void {
     if (isPlainObject(opts)) {
       this.opts.startWorkers = opts.startWorkers ?? true
@@ -1824,7 +1885,7 @@ export abstract class AbstractPool<
       workerNodeKeys != null ? new Set(workerNodeKeys) : undefined
     if (
       this.workerTaskFunctionBootstraps.size > 0 &&
-      !this.hasEligibleWorkerNode(eligibleWorkerNodeKeys)
+      !this.#hasEligibleWorkerNode(eligibleWorkerNodeKeys)
     ) {
       return
     }
@@ -1915,38 +1976,6 @@ export abstract class AbstractPool<
         this.workerTaskFunctionOperationExitListeners.delete(workerNode)
       }
     }
-  }
-
-  private dispatchQueuedTaskAfterCompletion (
-    workerNode: IWorkerNode<Worker, Data>,
-    workerNodeKey: number
-  ): number | undefined {
-    while (
-      !this.isWorkerNodeBusy(workerNodeKey) &&
-      this.tasksQueueSize(workerNodeKey) > 0
-    ) {
-      if (
-        this.executeTask(
-          workerNodeKey,
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          this.dequeueTask(workerNodeKey)!
-        )
-      ) {
-        break
-      }
-      // Rejection callbacks can synchronously change pool and worker state.
-      workerNodeKey = this.workerNodes.indexOf(workerNode)
-      if (
-        workerNodeKey === -1 ||
-        !this.started ||
-        this.destroying ||
-        !workerNode.info.ready ||
-        !this.opts.enableTasksQueue
-      ) {
-        return
-      }
-    }
-    return workerNodeKey
   }
 
   private endTaskFunctionOperation (): void {
@@ -2281,7 +2310,7 @@ export abstract class AbstractPool<
         this.opts.enableTasksQueue === true &&
         !this.destroying
       ) {
-        const dispatchWorkerNodeKey = this.dispatchQueuedTaskAfterCompletion(
+        const dispatchWorkerNodeKey = this.#dispatchQueuedTaskAfterCompletion(
           workerNode,
           currentWorkerNodeKey
         )
@@ -2469,25 +2498,6 @@ export abstract class AbstractPool<
     this.setTasksQueuePriority(workerNodeKey)
     this.checkAndEmitReadyEvent()
     this.scheduleTaskStealing()
-  }
-
-  private hasEligibleWorkerNode (
-    eligibleWorkerNodeKeys: ReadonlySet<number> | undefined
-  ): boolean {
-    for (
-      let workerNodeKey = 0;
-      workerNodeKey < this.workerNodes.length;
-      ++workerNodeKey
-    ) {
-      if (
-        this.workerNodes[workerNodeKey].info.ready &&
-        (eligibleWorkerNodeKeys == null ||
-          eligibleWorkerNodeKeys.has(workerNodeKey))
-      ) {
-        return true
-      }
-    }
-    return false
   }
 
   private hasQueuedTasks (): boolean {
@@ -2736,34 +2746,16 @@ export abstract class AbstractPool<
       const liveTaskFunctionsProperties = this.listTaskFunctionsProperties()
       const workerNodeKeys = this.getTaskFunctionWorkerNodeKeys(
         task.name,
-        liveTaskFunctionsProperties.length > 0
-          ? liveTaskFunctionsProperties
-          : (sourceWorkerNode.info.taskFunctionsProperties ??
-              liveTaskFunctionsProperties)
+        getRedistributionTaskFunctionsProperties(
+          liveTaskFunctionsProperties,
+          sourceWorkerNode
+        )
       )
-      const candidateCount = workerNodeKeys?.length ?? this.workerNodes.length
-      let destinationWorkerNodeKey = -1
-      let minimumQueuedTasks = Number.POSITIVE_INFINITY
-      for (let i = 0; i < candidateCount; i++) {
-        const candidateWorkerNodeKey =
-          workerNodeKeys == null ? i : workerNodeKeys[i]
-        if (candidateWorkerNodeKey >= this.workerNodes.length) {
-          continue
-        }
-        const candidateWorkerNode = this.workerNodes[candidateWorkerNodeKey]
-        if (!candidateWorkerNode.info.ready) {
-          continue
-        }
-        const queuedTasks = candidateWorkerNode.usage.tasks.queued
-        if (
-          queuedTasks < minimumQueuedTasks ||
-          (queuedTasks === minimumQueuedTasks &&
-            candidateWorkerNodeKey < destinationWorkerNodeKey)
-        ) {
-          destinationWorkerNodeKey = candidateWorkerNodeKey
-          minimumQueuedTasks = queuedTasks
-        }
-      }
+      const destinationWorkerNodeKey =
+        selectRedistributionDestinationWorkerNodeKey(
+          this.workerNodes,
+          workerNodeKeys
+        )
       if (destinationWorkerNodeKey === -1) {
         continue
       }

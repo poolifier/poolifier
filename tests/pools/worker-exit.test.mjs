@@ -242,6 +242,82 @@ for (const [workerType, PoolClass, workerFile] of [
       }
     })
 
+    it('recomputes the shortest queue for each redistributed task', async () => {
+      const pool = await createPool(3, {
+        enableTasksQueue: true,
+        restartWorkerOnError: false,
+        tasksQueueOptions: {
+          concurrency: 1,
+          tasksStealingOnBackPressure: false,
+          taskStealing: false,
+        },
+      })
+      const nodes = [...pool.workerNodes]
+      try {
+        const heldIds = ['source', 'held-a', 'held-b']
+        const heldStarted = nodes.map(async node => {
+          const { started: id } = await waitForMessage(node.worker, message =>
+            heldIds.includes(message.started)
+          )
+          return { id, node }
+        })
+        const heldData = heldIds.map(id => ({ id, wait: true }))
+        const held = heldData.map(data =>
+          pool.execute(data).catch(error => error)
+        )
+        const placements = await bounded(Promise.all(heldStarted))
+        const { node: source } = placements.find(({ id }) => id === heldIds[0])
+        const survivors = placements.filter(({ node }) => node !== source)
+        const [firstSurvivor, secondSurvivor] = survivors
+
+        // One round queues a task on each busy worker. The next task joins
+        // the source queue, giving it two tasks to redistribute.
+        const firstData = { id: 'first-migration' }
+        const secondData = { id: 'second-migration' }
+        const first = pool.execute(firstData).catch(error => error)
+        const fillerData = [{ id: 'first-filler' }, { id: 'second-filler' }]
+        const fillers = fillerData.map(data =>
+          pool.execute(data).catch(error => error)
+        )
+        const second = pool.execute(secondData).catch(error => error)
+        expect(source.tasksQueue.size).toBe(2)
+        expect(survivors.map(({ node }) => node.tasksQueue.size)).toStrictEqual(
+          [1, 1]
+        )
+
+        const exit = new Promise(resolve => source.worker.once('exit', resolve))
+        send(source, { exitCode: 0 })
+        await bounded(exit)
+        expect(await bounded(held[0])).toBeInstanceOf(Error)
+        expect(survivors.map(({ node }) => node.tasksQueue.size)).toStrictEqual(
+          [2, 2]
+        )
+
+        send(firstSurvivor.node, { release: firstSurvivor.id })
+        expect(await bounded(first)).toStrictEqual(firstData)
+        send(secondSurvivor.node, { release: secondSurvivor.id })
+        expect(await bounded(second)).toStrictEqual(secondData)
+        expect(
+          await bounded(Promise.all([...held.slice(1), ...fillers]))
+        ).toStrictEqual([...heldData.slice(1), ...fillerData])
+      } catch (error) {
+        try {
+          await cleanupRegressionPool(pool, nodes)
+        } catch (cleanupError) {
+          throw new AggregateError(
+            [error, cleanupError],
+            'Redistribution scenario and cleanup both failed',
+            { cause: cleanupError }
+          )
+        }
+        throw error
+      }
+      await bounded(
+        pool.destroy(),
+        'Redistribution pool cleanup remained pending'
+      )
+    })
+
     for (const [failure, message] of [
       ['crash', { crash: true }],
       ['silent exit', { exitCode: 1 }],
