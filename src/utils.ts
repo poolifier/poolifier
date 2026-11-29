@@ -163,7 +163,7 @@ export const secureRandom = (): number => {
  */
 export const min = (...args: number[]): number =>
   args.reduce(
-    (minimum, num) => (minimum < num ? minimum : num),
+    (minimum, num) => Math.min(minimum, num),
     Number.POSITIVE_INFINITY
   )
 
@@ -176,7 +176,7 @@ export const min = (...args: number[]): number =>
  */
 export const max = (...args: number[]): number =>
   args.reduce(
-    (maximum, num) => (maximum > num ? maximum : num),
+    (maximum, num) => Math.max(maximum, num),
     Number.NEGATIVE_INFINITY
   )
 

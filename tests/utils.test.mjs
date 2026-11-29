@@ -199,6 +199,8 @@ describe('Utils test suite', () => {
     expect(min(1, 2)).toBe(1)
     expect(min(2, 1)).toBe(1)
     expect(min(1, 1)).toBe(1)
+    expect(min(NaN, 1)).toBeNaN()
+    expect(min(-0, 0)).toBe(-0)
   })
 
   it('Verify max() behavior', () => {
@@ -206,6 +208,8 @@ describe('Utils test suite', () => {
     expect(max(1, 2)).toBe(2)
     expect(max(2, 1)).toBe(2)
     expect(max(1, 1)).toBe(1)
+    expect(max(NaN, 1)).toBeNaN()
+    expect(max(0, -0)).toBe(0)
   })
 
   // it('Verify once() behavior', () => {
