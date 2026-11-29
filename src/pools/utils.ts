@@ -22,7 +22,7 @@ import {
   defaultAgingFactor,
   defaultLoadExponent,
 } from '../queues/queue-types.js'
-import { isPlainObject, max, min } from '../utils.js'
+import { isPlainObject } from '../utils.js'
 import {
   type MeasurementStatisticsRequirements,
   WorkerChoiceStrategies,
@@ -1087,11 +1087,11 @@ const updateMeasurementStatistics = (
   ) {
     measurementStatistics.aggregate =
       (measurementStatistics.aggregate ?? 0) + measurementValue
-    measurementStatistics.minimum = min(
+    measurementStatistics.minimum = Math.min(
       measurementValue,
       measurementStatistics.minimum ?? Number.POSITIVE_INFINITY
     )
-    measurementStatistics.maximum = max(
+    measurementStatistics.maximum = Math.max(
       measurementValue,
       measurementStatistics.maximum ?? Number.NEGATIVE_INFINITY
     )
