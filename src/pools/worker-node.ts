@@ -122,14 +122,11 @@ export class WorkerNode<Worker extends IWorker, Data = unknown>
   /** @inheritdoc */
   public getTaskFunctionWorkerUsage (name: string): undefined | WorkerUsage {
     if (!Array.isArray(this.info.taskFunctionsProperties)) {
-      throw new Error(
+      throw new TypeError(
         `Cannot get task function worker usage for task function name '${name}' when task function properties list is not yet defined`
       )
     }
-    if (
-      Array.isArray(this.info.taskFunctionsProperties) &&
-      this.info.taskFunctionsProperties.length < 3
-    ) {
+    if (this.info.taskFunctionsProperties.length < 3) {
       throw new Error(
         `Cannot get task function worker usage for task function name '${name}' when task function properties list has less than 3 elements`
       )
