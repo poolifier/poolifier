@@ -2768,7 +2768,8 @@ export abstract class AbstractPool<
           const taskFunctionsProperties = this.listTaskFunctionsProperties()
           const taskFunctionName =
             name == null || name === DEFAULT_TASK_NAME
-              ? (this.defaultTaskFunctionName ?? taskFunctionsProperties[1]?.name)
+              ? (this.defaultTaskFunctionName ??
+                taskFunctionsProperties[1]?.name)
               : name
           const registration = this.taskFunctions.get(taskFunctionName)
           const workerNodeKeys =
