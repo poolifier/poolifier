@@ -109,6 +109,7 @@ describe('Runtime task function replay', () => {
 
   it('publishes readiness delivered while sending bootstrap statistics', async () => {
     let deliverReady
+    let readyDeliveries = 0
     let replayAcknowledged = false
     class ReentrantThreadPool extends FixedThreadPool {
       registerWorkerMessageListener (workerNodeKey, listener) {
@@ -139,6 +140,7 @@ describe('Runtime task function replay', () => {
         ) {
           const deliver = deliverReady
           deliverReady = undefined
+          ++readyDeliveries
           deliver()
         }
         super.sendToWorker(workerNodeKey, message, transferList)
@@ -149,13 +151,14 @@ describe('Runtime task function replay', () => {
       './tests/worker-files/thread/taskLifecycleWorker.mjs',
       { startWorkers: false }
     )
+    await bounded(pool.addTaskFunction('runtime', () => 42))
     try {
-      await bounded(pool.addTaskFunction('runtime', () => 42))
       pool.start()
       const bootstrap = pool.workerTaskFunctionBootstraps.get(
         pool.workerNodes[0]
       )
       await bounded(bootstrap.promise)
+      expect(readyDeliveries).toBe(1)
       expect(pool.info.ready).toBe(true)
       await expect(bounded(pool.execute({}, 'runtime'))).resolves.toBe(42)
     } finally {
