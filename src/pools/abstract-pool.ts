@@ -1667,6 +1667,38 @@ export abstract class AbstractPool<
     return Promise.race(promises)
   }
 
+  async #waitForFirstWorkerTaskFunctionBootstrap (
+    abortSignal: AbortSignal | undefined,
+    name: string | undefined
+  ): Promise<void> {
+    let abortPromise: Promise<undefined> | undefined
+    let abortListener: (() => void) | undefined
+    if (abortSignal != null) {
+      this.throwIfTaskAborted(name, abortSignal)
+      const { promise, reject } = Promise.withResolvers<undefined>()
+      abortPromise = promise
+      abortListener = () => {
+        reject(
+          this.getAbortError(name ?? DEFAULT_TASK_NAME, undefined, abortSignal)
+        )
+      }
+      abortSignal.addEventListener('abort', abortListener, { once: true })
+    }
+    try {
+      if (this.workerTaskFunctionBootstraps.size > 0) {
+        const firstBootstrap = this.#raceWorkerTaskFunctionBootstraps(
+          name,
+          abortPromise
+        )
+        if (firstBootstrap != null) await firstBootstrap
+      }
+    } finally {
+      if (abortListener != null) {
+        abortSignal?.removeEventListener('abort', abortListener)
+      }
+    }
+  }
+
   private readonly abortTask = (eventDetail: WorkerNodeEventDetail): void => {
     if (!this.started) {
       return
@@ -2638,7 +2670,7 @@ export abstract class AbstractPool<
     const timestamp = performance.now()
     let chosenWorkerNodeKey = this.chooseWorkerNode(name)
     while (chosenWorkerNodeKey == null) {
-      await this.waitForWorkerTaskFunctionBootstraps(abortSignal, name, 'first')
+      await this.#waitForFirstWorkerTaskFunctionBootstrap(abortSignal, name)
       this.throwIfTaskAborted(name, abortSignal)
       if (!this.started) {
         throw new Error('Cannot execute a task on not started pool')
@@ -3598,47 +3630,10 @@ export abstract class AbstractPool<
     }
   }
 
-  private async waitForWorkerTaskFunctionBootstraps (
-    abortSignal?: AbortSignal,
-    name?: string,
-    waitMode: 'all' | 'first' = 'all'
-  ): Promise<void> {
-    let abortPromise: Promise<undefined> | undefined
-    let abortListener: (() => void) | undefined
-    if (abortSignal != null) {
-      this.throwIfTaskAborted(name, abortSignal)
-      const { promise, reject } = Promise.withResolvers<undefined>()
-      abortPromise = promise
-      abortListener = () => {
-        reject(
-          this.getAbortError(name ?? DEFAULT_TASK_NAME, undefined, abortSignal)
-        )
-      }
-      abortSignal.addEventListener('abort', abortListener, { once: true })
-    }
-    try {
-      while (this.workerTaskFunctionBootstraps.size > 0) {
-        if (waitMode === 'first') {
-          const firstBootstrap = this.#raceWorkerTaskFunctionBootstraps(
-            name,
-            abortPromise
-          )
-          if (firstBootstrap != null) await firstBootstrap
-          return
-        }
-        for (const bootstrap of this.workerTaskFunctionBootstraps.values()) {
-          if (bootstrap.promise != null) {
-            if (abortPromise != null) {
-              await Promise.race([bootstrap.promise, abortPromise])
-            } else {
-              await bootstrap.promise
-            }
-          }
-        }
-      }
-    } finally {
-      if (abortListener != null) {
-        abortSignal?.removeEventListener('abort', abortListener)
+  private async waitForWorkerTaskFunctionBootstraps (): Promise<void> {
+    while (this.workerTaskFunctionBootstraps.size > 0) {
+      for (const bootstrap of this.workerTaskFunctionBootstraps.values()) {
+        if (bootstrap.promise != null) await bootstrap.promise
       }
     }
   }
