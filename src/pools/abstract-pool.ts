@@ -1550,6 +1550,40 @@ export abstract class AbstractPool<
     }
   }
 
+  #completeWorkerTaskFunctionBootstrap (
+    workerNode: IWorkerNode<Worker, Data>,
+    workerNodeKey: number,
+    ready: boolean
+  ): void {
+    // Keep strategies needed by ready peers while this worker becomes selectable.
+    const workerChoiceStrategies = this.getWorkerChoiceStrategies(
+      workerNode.info.taskFunctionsProperties ?? []
+    )
+    for (const readyWorkerNode of this.workerNodes) {
+      if (
+        readyWorkerNode === workerNode ||
+        !readyWorkerNode.info.ready ||
+        this.terminatingWorkerNodes.has(readyWorkerNode)
+      ) {
+        continue
+      }
+      const taskFunctionsProperties =
+        readyWorkerNode.info.taskFunctionsProperties
+      if (taskFunctionsProperties != null) {
+        for (const { strategy } of taskFunctionsProperties) {
+          if (strategy != null) workerChoiceStrategies.add(strategy)
+        }
+      }
+    }
+    this.workerChoiceStrategiesContext?.syncWorkerChoiceStrategies(
+      workerChoiceStrategies
+    )
+    this.sendStatisticsMessageToWorker(workerNodeKey)
+    workerNode.info.ready = ready
+    this.checkAndEmitReadyEvent()
+    this.scheduleTaskStealing()
+  }
+
   #dispatchQueuedTaskAfterCompletion (
     workerNode: IWorkerNode<Worker, Data>,
     workerNodeKey: number
@@ -2902,44 +2936,18 @@ export abstract class AbstractPool<
         workerNodeKey = this.getWorkerNodeKeyForBootstrap(workerNode)
         if (workerNodeKey === -1) return
       }
-      // Keep strategies needed by ready peers while this worker becomes selectable.
-      const workerChoiceStrategies = this.getWorkerChoiceStrategies(
-        workerNode.info.taskFunctionsProperties ?? []
+      this.#completeWorkerTaskFunctionBootstrap(
+        workerNode,
+        workerNodeKey,
+        bootstrap.ready
       )
-      for (const readyWorkerNode of this.workerNodes) {
-        if (
-          readyWorkerNode === workerNode ||
-          !readyWorkerNode.info.ready ||
-          this.terminatingWorkerNodes.has(readyWorkerNode)
-        ) {
-          continue
-        }
-        const taskFunctionsProperties =
-          readyWorkerNode.info.taskFunctionsProperties
-        if (taskFunctionsProperties != null) {
-          for (const { strategy } of taskFunctionsProperties) {
-            if (strategy != null) workerChoiceStrategies.add(strategy)
-          }
-        }
-      }
-      this.workerChoiceStrategiesContext?.syncWorkerChoiceStrategies(
-        workerChoiceStrategies
-      )
-      this.sendStatisticsMessageToWorker(workerNodeKey)
-      workerNode.info.ready = bootstrap.ready
-      this.checkAndEmitReadyEvent()
-      this.scheduleTaskStealing()
     } catch (error) {
       // Retired bootstraps no longer block waiting submissions.
-      if (this.workerNodes.includes(workerNode)) {
-        if (!this.destroying && !this.terminatingWorkerNodes.has(workerNode)) {
-          this.failedWorkerTaskFunctionBootstraps.set(
-            workerNode,
-            bootstrap.ready
-          )
-        }
-        throw error
+      if (!this.workerNodes.includes(workerNode)) return
+      if (!this.destroying && !this.terminatingWorkerNodes.has(workerNode)) {
+        this.failedWorkerTaskFunctionBootstraps.set(workerNode, bootstrap.ready)
       }
+      throw error
     } finally {
       this.workerTaskFunctionBootstraps.delete(workerNode)
     }
