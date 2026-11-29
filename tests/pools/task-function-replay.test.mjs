@@ -863,12 +863,18 @@ describe('Runtime task function replay', () => {
       )
       pool.start()
       const data = { buffer: new ArrayBuffer(8) }
-      tasks.push(pool.execute(data, 'runtime', undefined, [data.buffer]))
+      tasks.push(
+        Promise.allSettled([
+          pool.execute(data, 'runtime', undefined, [data.buffer]),
+        ])
+      )
       const eligibleGate = await bounded(replayBlocked.promise)
       expect(data.buffer.byteLength).toBe(8)
       release(replayGates[eligibleGate])
       await vi.waitFor(() => expect(pool.workerNodes[1].info.ready).toBe(true))
-      expect(await bounded(tasks[0])).toBe(8)
+      expect(await bounded(tasks[0])).toEqual([
+        { status: 'fulfilled', value: 8 },
+      ])
       expect(data.buffer.byteLength).toBe(0)
       tasks.push(pool.execute({ buffer: new ArrayBuffer(8) }, 'runtime'))
       expect(await bounded(tasks[1])).toBe(8)
