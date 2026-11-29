@@ -821,16 +821,11 @@ export abstract class AbstractWorker<
     if (typeof then === 'function') {
       // The declared result type determines the callable's fulfillment type.
       const promiseThen = then as PromiseLike<Result>['then']
-      return new Promise<Result>((resolve, reject) => {
-        // Invoke the captured method asynchronously, as native assimilation does.
-        queueMicrotask(() => {
-          try {
-            Reflect.apply(promiseThen, result, [resolve, reject])
-          } catch (error) {
-            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- Preserve the original rejection reason.
-            reject(error)
-          }
-        })
+      // Keep native promise assimilation without reading the result's getter again.
+      return Promise.resolve({
+        then (...args: Parameters<typeof promiseThen>): void {
+          Reflect.apply(promiseThen, result, args)
+        },
       })
     }
     return undefined

@@ -889,6 +889,16 @@ describe('Task lifecycle regressions', () => {
             throw new Error('Then invocation failure')
           },
         }))
+        await pool.addTaskFunction('nativeAssimilation', () => {
+          const original = globalThis.queueMicrotask
+          globalThis.queueMicrotask = () => {
+            throw new Error('Unexpected global microtask scheduling')
+          }
+          setImmediate(() => {
+            globalThis.queueMicrotask = original
+          })
+          return { then: resolve => resolve('settled') }
+        })
         const signal = abortable ? new AbortController().signal : undefined
         expect(await bounded(pool.execute({}, 'thenable', signal))).toEqual({
           reads: 1,
@@ -900,6 +910,9 @@ describe('Task lifecycle regressions', () => {
         await expect(
           bounded(pool.execute({}, 'throwingThen', signal))
         ).rejects.toThrow('Then invocation failure')
+        await expect(
+          bounded(pool.execute({}, 'nativeAssimilation', signal))
+        ).resolves.toBe('settled')
         expect(await bounded(pool.execute({ next: true }, 'echo'))).toEqual({
           next: true,
         })
