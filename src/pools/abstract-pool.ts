@@ -2807,11 +2807,11 @@ export abstract class AbstractPool<
 
   private queueTaskFunctionOperation (
     operation: () => Promise<boolean>,
-    validate?: () => void
+    validateBeforeBootstrap?: () => undefined
   ): Promise<boolean> {
     const result = (this.taskFunctionOperationsQueue ?? Promise.resolve()).then(
       async () => {
-        validate?.()
+        validateBeforeBootstrap?.()
         // A worker can start replay before this callback resumes after draining.
         while (this.workerTaskFunctionBootstraps.size > 0) {
           await this.waitForWorkerTaskFunctionBootstraps()
