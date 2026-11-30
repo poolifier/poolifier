@@ -389,7 +389,7 @@ describe('Runtime task function replay', () => {
   })
 
   it.each(['remove', 'default'])(
-    'waits for workers created while resuming a %s operation',
+    'completes a %s operation while the pool grows',
     async operation => {
       const gate = new SharedArrayBuffer(4)
       const tasks = []
