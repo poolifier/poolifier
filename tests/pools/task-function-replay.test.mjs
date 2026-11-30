@@ -381,11 +381,11 @@ describe('Runtime task function replay', () => {
       expect(await bounded(execution)).toEqual([
         { status: 'fulfilled', value: 'new' },
       ])
-      expect(errors).toEqual([])
     } finally {
       hook.disable()
       await bounded(pool.destroy())
     }
+    expect(errors).toEqual([])
   })
 
   it.each(['remove', 'default'])(
