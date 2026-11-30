@@ -1667,6 +1667,7 @@ export abstract class AbstractPool<
     if (promises.length === 0) return
 
     let abortSubscription: Disposable | undefined
+    const abortState = { rearming: false }
     let waiting = true
     try {
       if (abortSignal != null) {
@@ -1676,9 +1677,16 @@ export abstract class AbstractPool<
         const onAbort = (): void => {
           if (!waiting) return
           if (!signal.aborted) {
+            abortState.rearming = true
             // Re-arm after dispatch so this synthetic event cannot consume it again.
             queueMicrotask(() => {
-              if (waiting) abortSubscription = addAbortListener(signal, onAbort)
+              if (!waiting) return
+              if (signal.aborted) {
+                onAbort()
+              } else {
+                abortState.rearming = false
+                abortSubscription = addAbortListener(signal, onAbort)
+              }
             })
             return
           }
@@ -1689,6 +1697,12 @@ export abstract class AbstractPool<
         abortSubscription = addAbortListener(signal, onAbort)
       }
       await Promise.race(promises)
+    } catch (error) {
+      // A real abort during re-arming must not lose to a replay rejection.
+      if (abortState.rearming && abortSignal != null) {
+        this.throwIfTaskAborted(name, abortSignal)
+      }
+      throw error
     } finally {
       waiting = false
       abortSubscription?.[Symbol.dispose]()

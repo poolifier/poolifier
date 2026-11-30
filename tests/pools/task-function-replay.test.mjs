@@ -109,6 +109,38 @@ describe('Runtime task function replay', () => {
     }
   )
 
+  it('keeps the abort reason when replay fails after a synthetic abort', async () => {
+    const pool = new FixedThreadPool(
+      1,
+      './tests/worker-files/thread/taskLifecycleWorker.mjs',
+      {
+        startWorkers: false,
+        workerOptions: {
+          workerData: {
+            legacyTaskFunctionMessages: true,
+            queuedTaskFunctionOperations: true,
+            statusOnlyTaskFunctionOperation: 'add',
+          },
+        },
+      }
+    )
+    const controller = new AbortController()
+    const reason = new Error('Cancelled when replay failed')
+    pool.emitter.on(PoolEvents.error, () => {
+      controller.signal.dispatchEvent(new Event('abort'))
+      controller.abort(reason)
+    })
+    await bounded(pool.addTaskFunction('runtime', () => 42))
+    pool.start()
+    try {
+      await expect(
+        bounded(pool.execute({}, 'runtime', controller.signal))
+      ).rejects.toBe(reason)
+    } finally {
+      await bounded(pool.destroy())
+    }
+  })
+
   it('publishes readiness delivered while sending bootstrap statistics', async () => {
     let deliverReady
     let readyDeliveries = 0
