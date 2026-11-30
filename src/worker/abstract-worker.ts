@@ -819,14 +819,14 @@ export abstract class AbstractWorker<
     }
     const then: unknown = Reflect.get(result, 'then')
     if (typeof then === 'function') {
-      return new Promise<Result>((resolve, reject) => {
-        // Invoke the captured method asynchronously, like native assimilation.
-        Promise.resolve()
-          .then(() => {
-            Reflect.apply(then, result, [resolve, reject])
-            return undefined
-          })
-          .catch(reject)
+      const promiseThen = then as PromiseLike<Result>['then']
+      // This adapter is intentionally thenable: native assimilation reads its
+      // method instead of re-reading the task result's getter. It also handles
+      // a thrown value in the same job that invokes the captured method.
+      return Promise.resolve({
+        then (...args: Parameters<typeof promiseThen>): void {
+          Reflect.apply(promiseThen, result, args)
+        },
       })
     }
     return undefined
