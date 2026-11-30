@@ -3,7 +3,7 @@ import type { Transferable } from 'node:worker_threads'
 
 import { AsyncResource } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
-import { EventEmitterAsyncResource } from 'node:events'
+import { addAbortListener, EventEmitterAsyncResource } from 'node:events'
 import { performance } from 'node:perf_hooks'
 import { receiveMessageOnPort } from 'node:worker_threads'
 
@@ -1665,17 +1665,16 @@ export abstract class AbstractPool<
     name: string | undefined
   ): Promise<void> {
     let abortPromise: Promise<undefined> | undefined
-    let abortListener: (() => void) | undefined
+    let abortSubscription: Disposable | undefined
     if (abortSignal != null) {
       this.throwIfTaskAborted(name, abortSignal)
       const { promise, reject } = Promise.withResolvers<undefined>()
       abortPromise = promise
-      abortListener = () => {
+      abortSubscription = addAbortListener(abortSignal, () => {
         reject(
           this.getAbortError(name ?? DEFAULT_TASK_NAME, undefined, abortSignal)
         )
-      }
-      abortSignal.addEventListener('abort', abortListener, { once: true })
+      })
     }
     try {
       if (this.workerTaskFunctionBootstraps.size > 0) {
@@ -1686,9 +1685,7 @@ export abstract class AbstractPool<
         if (firstBootstrap != null) await firstBootstrap
       }
     } finally {
-      if (abortListener != null) {
-        abortSignal?.removeEventListener('abort', abortListener)
-      }
+      abortSubscription?.[Symbol.dispose]()
     }
   }
 

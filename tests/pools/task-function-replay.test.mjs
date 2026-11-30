@@ -1734,7 +1734,7 @@ describe('Runtime task function replay', () => {
     }
   })
 
-  it('cancels a first-use task without transferring its input while dynamic replay waits', async () => {
+  it('cancels during dynamic replay without transferring input even if abort propagation stops', async () => {
     const replayGate = new SharedArrayBuffer(4)
     const replayBlocked = Promise.withResolvers()
     const pool = new DynamicThreadPool(
@@ -1760,6 +1760,11 @@ describe('Runtime task function replay', () => {
         })
       )
       const controller = new AbortController()
+      controller.signal.addEventListener(
+        'abort',
+        event => event.stopImmediatePropagation(),
+        { once: true }
+      )
       const reason = new Error('Cancelled during runtime replay')
       const data = { buffer: new ArrayBuffer(8) }
       const cancelled = pool
