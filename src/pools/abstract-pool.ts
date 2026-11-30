@@ -2998,8 +2998,10 @@ export abstract class AbstractPool<
   ): Promise<void> {
     try {
       // Publish the bootstrap promise before sending replay requests.
-      // The mutation queue waits for this bootstrap before starting another mutation.
-      await this.taskFunctionOperationsFinished
+      // Promise hooks can start replay before the active mutation publishes its barrier.
+      do {
+        await this.taskFunctionOperationsFinished
+      } while (this.taskFunctionOperationsFinished != null)
       let workerNodeKey = this.getWorkerNodeKeyForBootstrap(workerNode)
       if (workerNodeKey === -1) return
       await this.replayTaskFunctions(workerNodeKey)

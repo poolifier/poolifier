@@ -1,3 +1,5 @@
+// eslint-disable-next-line n/no-unsupported-features/node-builtins
+import { createHook } from 'node:async_hooks'
 import { execFile } from 'node:child_process'
 import { getEventListeners, once } from 'node:events'
 import { promisify } from 'node:util'
@@ -333,6 +335,56 @@ describe('Runtime task function replay', () => {
     if (errors.length === 1) throw errors[0]
     if (errors.length > 1) {
       throw new AggregateError(errors, 'Replay removal test and cleanup errors')
+    }
+  })
+
+  it('replays the updated function when a promise hook creates a worker', async () => {
+    const pool = new DynamicThreadPool(
+      1,
+      2,
+      './tests/worker-files/thread/taskLifecycleWorker.mjs'
+    )
+    const errors = []
+    pool.emitter.on(PoolEvents.error, error => errors.push(error))
+    let execution
+    let triggered = false
+    const hook = createHook({
+      init (asyncId, type) {
+        if (
+          triggered ||
+          type !== 'PROMISE' ||
+          pool.pendingTaskFunctionOperations !== 1 ||
+          pool.taskFunctionOperationsFinished != null
+        ) {
+          return
+        }
+        triggered = true
+        hook.disable()
+        execution = Promise.allSettled([pool.execute({}, 'runtime')])
+      },
+    })
+    try {
+      await bounded(once(pool.emitter, PoolEvents.ready))
+      await bounded(
+        pool.addTaskFunction('runtime', {
+          taskFunction: () => 'old',
+          workerNodeKeys: [1],
+        })
+      )
+      hook.enable()
+      await bounded(
+        pool.addTaskFunction('runtime', {
+          taskFunction: () => 'new',
+          workerNodeKeys: [1],
+        })
+      )
+      expect(await bounded(execution)).toEqual([
+        { status: 'fulfilled', value: 'new' },
+      ])
+      expect(errors).toEqual([])
+    } finally {
+      hook.disable()
+      await bounded(pool.destroy())
     }
   })
 
