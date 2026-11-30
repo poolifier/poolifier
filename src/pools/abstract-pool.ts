@@ -1601,29 +1601,9 @@ export abstract class AbstractPool<
     return workerNodeKey
   }
 
-  #hasEligibleWorkerNode (
-    eligibleWorkerNodeKeys: ReadonlySet<number> | undefined
-  ): boolean {
-    for (
-      let workerNodeKey = 0;
-      workerNodeKey < this.workerNodes.length;
-      ++workerNodeKey
-    ) {
-      if (
-        this.workerNodes[workerNodeKey].info.ready &&
-        (eligibleWorkerNodeKeys == null ||
-          eligibleWorkerNodeKeys.has(workerNodeKey))
-      ) {
-        return true
-      }
-    }
-    return false
-  }
-
-  #raceWorkerTaskFunctionBootstraps (
-    name: string | undefined,
-    abortPromise: Promise<undefined> | undefined
-  ): Promise<void> | undefined {
+  #getWorkerTaskFunctionBootstrapPromises (
+    name: string | undefined
+  ): Promise<void>[] {
     const promises: Promise<void>[] = []
     for (const [workerNode, bootstrap] of this.workerTaskFunctionBootstraps) {
       if (bootstrap.promise == null) continue
@@ -1655,35 +1635,51 @@ export abstract class AbstractPool<
         })
       )
     }
-    if (promises.length === 0) return
-    if (abortPromise != null) promises.push(abortPromise)
-    return Promise.race(promises)
+    return promises
+  }
+
+  #hasEligibleWorkerNode (
+    eligibleWorkerNodeKeys: ReadonlySet<number> | undefined
+  ): boolean {
+    for (
+      let workerNodeKey = 0;
+      workerNodeKey < this.workerNodes.length;
+      ++workerNodeKey
+    ) {
+      if (
+        this.workerNodes[workerNodeKey].info.ready &&
+        (eligibleWorkerNodeKeys == null ||
+          eligibleWorkerNodeKeys.has(workerNodeKey))
+      ) {
+        return true
+      }
+    }
+    return false
   }
 
   async #waitForFirstWorkerTaskFunctionBootstrap (
     abortSignal: AbortSignal | undefined,
     name: string | undefined
   ): Promise<void> {
-    let abortPromise: Promise<undefined> | undefined
+    if (abortSignal != null) this.throwIfTaskAborted(name, abortSignal)
+    if (this.workerTaskFunctionBootstraps.size === 0) return
+    const promises = this.#getWorkerTaskFunctionBootstrapPromises(name)
+    if (promises.length === 0) return
+
     let abortSubscription: Disposable | undefined
-    if (abortSignal != null) {
-      this.throwIfTaskAborted(name, abortSignal)
-      const { promise, reject } = Promise.withResolvers<undefined>()
-      abortPromise = promise
-      abortSubscription = addAbortListener(abortSignal, () => {
-        reject(
-          this.getAbortError(name ?? DEFAULT_TASK_NAME, undefined, abortSignal)
-        )
-      })
-    }
     try {
-      if (this.workerTaskFunctionBootstraps.size > 0) {
-        const firstBootstrap = this.#raceWorkerTaskFunctionBootstraps(
-          name,
-          abortPromise
-        )
-        if (firstBootstrap != null) await firstBootstrap
+      if (abortSignal != null) {
+        // Follow the signal state, not manually dispatched abort events.
+        const signal = AbortSignal.any([abortSignal])
+        const { promise, reject } = Promise.withResolvers<undefined>()
+        promises.push(promise)
+        abortSubscription = addAbortListener(signal, () => {
+          reject(
+            this.getAbortError(name ?? DEFAULT_TASK_NAME, undefined, signal)
+          )
+        })
       }
+      await Promise.race(promises)
     } finally {
       abortSubscription?.[Symbol.dispose]()
     }

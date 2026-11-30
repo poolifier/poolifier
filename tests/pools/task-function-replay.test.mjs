@@ -1778,6 +1778,7 @@ describe('Runtime task function replay', () => {
       tasks.push(live)
       await bounded(replayBlocked.promise)
       expect(data.buffer.byteLength).toBe(8)
+      controller.signal.dispatchEvent(new Event('abort'))
       controller.abort(reason)
       expect((await bounded(cancelled)).error).toBe(reason)
       expect(data.buffer.byteLength).toBe(8)
