@@ -2812,9 +2812,11 @@ export abstract class AbstractPool<
     const result = (this.taskFunctionOperationsQueue ?? Promise.resolve()).then(
       async () => {
         validateBeforeBootstrap?.()
-        // A worker can start replay before this callback resumes after draining.
+        // Drain in this callback so no worker can publish a bootstrap before dispatch resumes.
         while (this.workerTaskFunctionBootstraps.size > 0) {
-          await this.waitForWorkerTaskFunctionBootstraps()
+          for (const bootstrap of this.workerTaskFunctionBootstraps.values()) {
+            if (bootstrap.promise != null) await bootstrap.promise
+          }
         }
         const result = await operation()
         await this.retryFailedWorkerTaskFunctionBootstraps()
@@ -3629,14 +3631,6 @@ export abstract class AbstractPool<
       const promiseResponse = this.promiseResponseMap.get(task.taskId)
       if (promiseResponse != null) {
         promiseResponse.workerNodeKey = workerNodeKey
-      }
-    }
-  }
-
-  private async waitForWorkerTaskFunctionBootstraps (): Promise<void> {
-    while (this.workerTaskFunctionBootstraps.size > 0) {
-      for (const bootstrap of this.workerTaskFunctionBootstraps.values()) {
-        if (bootstrap.promise != null) await bootstrap.promise
       }
     }
   }
