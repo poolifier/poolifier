@@ -298,11 +298,17 @@ describe('Runtime task function replay', () => {
       }
     )
     await bounded(pool.addTaskFunction('runtime', data => data))
+    const errors = []
+    pool.emitter.on(PoolEvents.error, error => {
+      errors.push(error)
+      replayBlocked.resolve({ error })
+    })
     let started = false
     try {
       pool.start()
       started = true
-      await bounded(replayBlocked.promise)
+      const failure = await bounded(replayBlocked.promise)
+      if (failure != null) throw failure.error
       await expect(bounded(pool.removeTaskFunction('missing'))).rejects.toThrow(
         'Cannot remove a task function not handled on the pool side'
       )
@@ -316,6 +322,7 @@ describe('Runtime task function replay', () => {
         )
       }
     }
+    expect(errors).toEqual([])
   })
 
   it.each(['remove', 'default'])(
