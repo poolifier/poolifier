@@ -126,16 +126,30 @@ describe('Runtime task function replay', () => {
     )
     const controller = new AbortController()
     const reason = new Error('Cancelled when replay failed')
-    pool.emitter.on(PoolEvents.error, () => {
+    const errors = []
+    pool.emitter.on(PoolEvents.error, error => {
+      errors.push(error)
       controller.signal.dispatchEvent(new Event('abort'))
-      controller.abort(reason)
     })
     await bounded(pool.addTaskFunction('runtime', () => 42))
     pool.start()
     try {
-      await expect(
-        bounded(pool.execute({}, 'runtime', controller.signal))
-      ).rejects.toBe(reason)
+      const workerId = pool.workerNodes[0].info.id
+      const first = pool.execute({}, 'runtime', controller.signal)
+      controller.signal.addEventListener(
+        'abort',
+        () => queueMicrotask(() => controller.abort(reason)),
+        { once: true }
+      )
+      const second = pool.execute({}, 'runtime', controller.signal)
+      const outcomes = await bounded(Promise.allSettled([first, second]))
+      expect(errors.map(error => error.message)).toEqual([
+        `Task function operation acknowledgement from worker ${workerId} is missing taskFunctionOperationId`,
+      ])
+      for (const outcome of outcomes) {
+        expect(outcome.status).toBe('rejected')
+        expect(outcome.reason).toBe(reason)
+      }
     } finally {
       await bounded(pool.destroy())
     }
