@@ -283,6 +283,59 @@ describe('Runtime task function replay', () => {
     }
   })
 
+  it('rejects removal of a missing task function before replay finishes', async () => {
+    const replayGate = new SharedArrayBuffer(4)
+    const replayBlocked = Promise.withResolvers()
+    const pool = new FixedThreadPool(
+      1,
+      './tests/worker-files/thread/taskLifecycleWorker.mjs',
+      {
+        messageHandler: message => {
+          if (message.replayBlocked) replayBlocked.resolve()
+        },
+        startWorkers: false,
+        workerOptions: { workerData: { replayGate } },
+      }
+    )
+    await bounded(pool.addTaskFunction('runtime', data => data))
+    const errors = []
+    pool.emitter.on(PoolEvents.error, error => {
+      errors.push(error)
+      replayBlocked.resolve({ error })
+    })
+    let started = false
+    try {
+      pool.start()
+      started = true
+      const failure = await bounded(replayBlocked.promise)
+      if (failure != null) throw failure.error
+      await expect(bounded(pool.removeTaskFunction('missing'))).rejects.toThrow(
+        'Cannot remove a task function not handled on the pool side'
+      )
+    } catch (error) {
+      if (!errors.includes(error)) errors.push(error)
+    }
+    try {
+      release(replayGate)
+      if (started) {
+        await bounded(pool.destroy())
+      } else {
+        const outcomes = await bounded(
+          Promise.allSettled(pool.workerNodes.map(node => node.terminate()))
+        )
+        for (const outcome of outcomes) {
+          if (outcome.status === 'rejected') errors.push(outcome.reason)
+        }
+      }
+    } catch (error) {
+      errors.push(error)
+    }
+    if (errors.length === 1) throw errors[0]
+    if (errors.length > 1) {
+      throw new AggregateError(errors, 'Replay removal test and cleanup errors')
+    }
+  })
+
   it.each(['remove', 'default'])(
     'waits for workers created while resuming a %s operation',
     async operation => {
