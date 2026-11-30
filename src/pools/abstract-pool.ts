@@ -2998,6 +2998,7 @@ export abstract class AbstractPool<
   ): Promise<void> {
     try {
       // Publish the bootstrap promise before sending replay requests.
+      // Promise hooks can start replay before the active mutation publishes its barrier.
       do {
         await this.taskFunctionOperationsFinished
       } while (this.taskFunctionOperationsFinished != null)
