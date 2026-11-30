@@ -1671,7 +1671,7 @@ export abstract class AbstractPool<
     try {
       if (abortSignal != null) {
         const signal = abortSignal
-        const { promise, reject } = Promise.withResolvers<undefined>()
+        const { promise, resolve } = Promise.withResolvers<undefined>()
         promises.push(promise)
         const onAbort = (): void => {
           if (!waiting) return
@@ -1687,9 +1687,8 @@ export abstract class AbstractPool<
             })
             return
           }
-          reject(
-            this.getAbortError(name ?? DEFAULT_TASK_NAME, undefined, signal)
-          )
+          // internalExecute checks the signal before selecting a worker again.
+          resolve(undefined)
         }
         abortSubscription = addAbortListener(signal, onAbort)
       }
