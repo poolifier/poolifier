@@ -2812,7 +2812,7 @@ export abstract class AbstractPool<
     const result = (this.taskFunctionOperationsQueue ?? Promise.resolve()).then(
       async () => {
         validateBeforeBootstrap?.()
-        // Drain in this callback so no worker can publish a bootstrap before dispatch resumes.
+        // Avoid an extra await between the final bootstrap check and dispatch.
         while (this.workerTaskFunctionBootstraps.size > 0) {
           for (const bootstrap of this.workerTaskFunctionBootstraps.values()) {
             if (bootstrap.promise != null) await bootstrap.promise
