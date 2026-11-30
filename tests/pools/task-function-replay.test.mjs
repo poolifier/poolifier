@@ -298,15 +298,23 @@ describe('Runtime task function replay', () => {
       }
     )
     await bounded(pool.addTaskFunction('runtime', data => data))
-    pool.start()
+    let started = false
     try {
+      pool.start()
+      started = true
       await bounded(replayBlocked.promise)
       await expect(bounded(pool.removeTaskFunction('missing'))).rejects.toThrow(
         'Cannot remove a task function not handled on the pool side'
       )
     } finally {
       release(replayGate)
-      await bounded(pool.destroy())
+      if (started) {
+        await bounded(pool.destroy())
+      } else {
+        await bounded(
+          Promise.allSettled(pool.workerNodes.map(node => node.terminate()))
+        )
+      }
     }
   })
 
