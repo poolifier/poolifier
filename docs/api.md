@@ -101,6 +101,8 @@ This method is available on both pool implementations and returns a boolean prom
 
 The function's source and options, including `workerNodeKeys`, are captured at call time. Later caller changes do not affect registration or replacement workers.
 
+Pass only trusted functions to `addTaskFunction()`. The pool captures the return value of the function's `toString()` and evaluates it as JavaScript in the workers. Do not construct that source from untrusted input. To let untrusted input select a task, validate the selection against an allowlist of pre-registered task names and pass input as task data through `execute()`.
+
 #### Worker Node Affinity Notes
 
 - Worker node keys are validated at registration time against the pool's maximum size (`maximumNumberOfWorkers ?? minimumNumberOfWorkers`).
