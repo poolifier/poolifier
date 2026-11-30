@@ -1734,7 +1734,9 @@ describe('Runtime task function replay', () => {
     }
   })
 
-  it('cancels during dynamic replay without transferring input even if abort propagation stops', async () => {
+  it.each([0, 1, 2])('handles replay abort scenario %i', async scenario => {
+    const synthetic = scenario !== 0
+    const abort = scenario !== 1
     const replayGate = new SharedArrayBuffer(4)
     const replayBlocked = Promise.withResolvers()
     const pool = new DynamicThreadPool(
@@ -1760,11 +1762,11 @@ describe('Runtime task function replay', () => {
         })
       )
       const controller = new AbortController()
-      controller.signal.addEventListener(
-        'abort',
-        event => event.stopImmediatePropagation(),
-        { once: true }
-      )
+      if (abort) {
+        controller.signal.addEventListener('abort', event => {
+          event.stopImmediatePropagation()
+        })
+      }
       const reason = new Error('Cancelled during runtime replay')
       const data = { buffer: new ArrayBuffer(8) }
       const cancelled = pool
@@ -1778,11 +1780,18 @@ describe('Runtime task function replay', () => {
       tasks.push(live)
       await bounded(replayBlocked.promise)
       expect(data.buffer.byteLength).toBe(8)
-      controller.signal.dispatchEvent(new Event('abort'))
-      controller.abort(reason)
-      expect((await bounded(cancelled)).error).toBe(reason)
-      expect(data.buffer.byteLength).toBe(8)
+      if (synthetic) {
+        controller.signal.dispatchEvent(new Event('abort'))
+      }
+      if (abort) {
+        controller.abort(reason)
+        expect((await bounded(cancelled)).error).toBe(reason)
+        expect(data.buffer.byteLength).toBe(8)
+      }
       release(replayGate)
+      if (!abort) {
+        expect((await bounded(cancelled)).value.buffer.byteLength).toBe(8)
+      }
       expect(await bounded(live)).toStrictEqual({ id: 'live' })
       expect(pool.hasTaskFunction('runtime')).toBe(true)
       expect(errors).toStrictEqual([])

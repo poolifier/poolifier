@@ -1667,20 +1667,30 @@ export abstract class AbstractPool<
     if (promises.length === 0) return
 
     let abortSubscription: Disposable | undefined
+    let waiting = true
     try {
       if (abortSignal != null) {
-        // Follow the signal state, not manually dispatched abort events.
-        const signal = AbortSignal.any([abortSignal])
+        const signal = abortSignal
         const { promise, reject } = Promise.withResolvers<undefined>()
         promises.push(promise)
-        abortSubscription = addAbortListener(signal, () => {
+        const onAbort = (): void => {
+          if (!waiting) return
+          if (!signal.aborted) {
+            // Re-arm after dispatch so this synthetic event cannot consume it again.
+            queueMicrotask(() => {
+              if (waiting) abortSubscription = addAbortListener(signal, onAbort)
+            })
+            return
+          }
           reject(
             this.getAbortError(name ?? DEFAULT_TASK_NAME, undefined, signal)
           )
-        })
+        }
+        abortSubscription = addAbortListener(signal, onAbort)
       }
       await Promise.race(promises)
     } finally {
+      waiting = false
       abortSubscription?.[Symbol.dispose]()
     }
   }
