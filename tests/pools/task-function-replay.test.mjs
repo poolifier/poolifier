@@ -312,17 +312,28 @@ describe('Runtime task function replay', () => {
       await expect(bounded(pool.removeTaskFunction('missing'))).rejects.toThrow(
         'Cannot remove a task function not handled on the pool side'
       )
-    } finally {
+    } catch (error) {
+      if (!errors.includes(error)) errors.push(error)
+    }
+    try {
       release(replayGate)
       if (started) {
         await bounded(pool.destroy())
       } else {
-        await bounded(
+        const outcomes = await bounded(
           Promise.allSettled(pool.workerNodes.map(node => node.terminate()))
         )
+        for (const outcome of outcomes) {
+          if (outcome.status === 'rejected') errors.push(outcome.reason)
+        }
       }
+    } catch (error) {
+      errors.push(error)
     }
-    expect(errors).toEqual([])
+    if (errors.length === 1) throw errors[0]
+    if (errors.length > 1) {
+      throw new AggregateError(errors, 'Replay removal test and cleanup errors')
+    }
   })
 
   it.each(['remove', 'default'])(
