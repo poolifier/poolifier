@@ -3,7 +3,7 @@ import type { Transferable } from 'node:worker_threads'
 
 import { AsyncResource } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
-import { EventEmitterAsyncResource } from 'node:events'
+import { addAbortListener, EventEmitterAsyncResource } from 'node:events'
 import { performance } from 'node:perf_hooks'
 import { receiveMessageOnPort } from 'node:worker_threads'
 
@@ -1601,29 +1601,9 @@ export abstract class AbstractPool<
     return workerNodeKey
   }
 
-  #hasEligibleWorkerNode (
-    eligibleWorkerNodeKeys: ReadonlySet<number> | undefined
-  ): boolean {
-    for (
-      let workerNodeKey = 0;
-      workerNodeKey < this.workerNodes.length;
-      ++workerNodeKey
-    ) {
-      if (
-        this.workerNodes[workerNodeKey].info.ready &&
-        (eligibleWorkerNodeKeys == null ||
-          eligibleWorkerNodeKeys.has(workerNodeKey))
-      ) {
-        return true
-      }
-    }
-    return false
-  }
-
-  #raceWorkerTaskFunctionBootstraps (
-    name: string | undefined,
-    abortPromise: Promise<undefined> | undefined
-  ): Promise<void> | undefined {
+  #getWorkerTaskFunctionBootstrapPromises (
+    name: string | undefined
+  ): Promise<void>[] {
     const promises: Promise<void>[] = []
     for (const [workerNode, bootstrap] of this.workerTaskFunctionBootstraps) {
       if (bootstrap.promise == null) continue
@@ -1655,40 +1635,71 @@ export abstract class AbstractPool<
         })
       )
     }
-    if (promises.length === 0) return
-    if (abortPromise != null) promises.push(abortPromise)
-    return Promise.race(promises)
+    return promises
+  }
+
+  #hasEligibleWorkerNode (
+    eligibleWorkerNodeKeys: ReadonlySet<number> | undefined
+  ): boolean {
+    for (
+      let workerNodeKey = 0;
+      workerNodeKey < this.workerNodes.length;
+      ++workerNodeKey
+    ) {
+      if (
+        this.workerNodes[workerNodeKey].info.ready &&
+        (eligibleWorkerNodeKeys == null ||
+          eligibleWorkerNodeKeys.has(workerNodeKey))
+      ) {
+        return true
+      }
+    }
+    return false
   }
 
   async #waitForFirstWorkerTaskFunctionBootstrap (
     abortSignal: AbortSignal | undefined,
     name: string | undefined
   ): Promise<void> {
-    let abortPromise: Promise<undefined> | undefined
-    let abortListener: (() => void) | undefined
-    if (abortSignal != null) {
-      this.throwIfTaskAborted(name, abortSignal)
-      const { promise, reject } = Promise.withResolvers<undefined>()
-      abortPromise = promise
-      abortListener = () => {
-        reject(
-          this.getAbortError(name ?? DEFAULT_TASK_NAME, undefined, abortSignal)
-        )
-      }
-      abortSignal.addEventListener('abort', abortListener, { once: true })
-    }
+    if (abortSignal != null) this.throwIfTaskAborted(name, abortSignal)
+    if (this.workerTaskFunctionBootstraps.size === 0) return
+    const promises = this.#getWorkerTaskFunctionBootstrapPromises(name)
+    if (promises.length === 0) return
+
+    let abortSubscription: Disposable | undefined
+    let waiting = true
     try {
-      if (this.workerTaskFunctionBootstraps.size > 0) {
-        const firstBootstrap = this.#raceWorkerTaskFunctionBootstraps(
-          name,
-          abortPromise
-        )
-        if (firstBootstrap != null) await firstBootstrap
+      if (abortSignal != null) {
+        const signal = abortSignal
+        const { promise, resolve } = Promise.withResolvers<undefined>()
+        promises.push(promise)
+        const onAbort = (): void => {
+          if (!waiting) return
+          if (!signal.aborted) {
+            // Re-arm after dispatch so this synthetic event cannot consume it again.
+            queueMicrotask(() => {
+              if (!waiting) return
+              if (signal.aborted) {
+                onAbort()
+              } else {
+                abortSubscription = addAbortListener(signal, onAbort)
+              }
+            })
+            return
+          }
+          // internalExecute checks the signal before selecting a worker again.
+          resolve(undefined)
+        }
+        abortSubscription = addAbortListener(signal, onAbort)
       }
+      await Promise.race(promises)
+    } catch (error) {
+      // Give cancellation the same priority regardless of listener re-arm timing.
+      this.throwIfTaskAborted(name, abortSignal)
+      throw error
     } finally {
-      if (abortListener != null) {
-        abortSignal?.removeEventListener('abort', abortListener)
-      }
+      waiting = false
+      abortSubscription?.[Symbol.dispose]()
     }
   }
 

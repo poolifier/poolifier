@@ -109,6 +109,52 @@ describe('Runtime task function replay', () => {
     }
   )
 
+  it('keeps the abort reason when replay fails after a synthetic abort', async () => {
+    const pool = new FixedThreadPool(
+      1,
+      './tests/worker-files/thread/taskLifecycleWorker.mjs',
+      {
+        startWorkers: false,
+        workerOptions: {
+          workerData: {
+            legacyTaskFunctionMessages: true,
+            queuedTaskFunctionOperations: true,
+            statusOnlyTaskFunctionOperation: 'add',
+          },
+        },
+      }
+    )
+    const controller = new AbortController()
+    const reason = new Error('Cancelled when replay failed')
+    const errors = []
+    pool.emitter.on(PoolEvents.error, error => {
+      errors.push(error)
+      controller.signal.dispatchEvent(new Event('abort'))
+    })
+    await bounded(pool.addTaskFunction('runtime', () => 42))
+    pool.start()
+    try {
+      const workerId = pool.workerNodes[0].info.id
+      const first = pool.execute({}, 'runtime', controller.signal)
+      controller.signal.addEventListener(
+        'abort',
+        () => queueMicrotask(() => controller.abort(reason)),
+        { once: true }
+      )
+      const second = pool.execute({}, 'runtime', controller.signal)
+      const outcomes = await bounded(Promise.allSettled([first, second]))
+      expect(errors.map(error => error.message)).toEqual([
+        `Task function operation acknowledgement from worker ${workerId} is missing taskFunctionOperationId`,
+      ])
+      for (const outcome of outcomes) {
+        expect(outcome.status).toBe('rejected')
+        expect(outcome.reason).toBe(reason)
+      }
+    } finally {
+      await bounded(pool.destroy())
+    }
+  })
+
   it('publishes readiness delivered while sending bootstrap statistics', async () => {
     let deliverReady
     let readyDeliveries = 0
@@ -1734,7 +1780,21 @@ describe('Runtime task function replay', () => {
     }
   })
 
-  it('cancels a first-use task without transferring its input while dynamic replay waits', async () => {
+  it.each([
+    { abort: true, name: 'stopped propagation', synthetic: false },
+    { abort: false, name: 'synthetic event only', synthetic: true },
+    {
+      abort: true,
+      name: 'same-turn abort after a synthetic event',
+      synthetic: true,
+    },
+    {
+      abort: true,
+      name: 'abort after listener re-arm',
+      rearm: true,
+      synthetic: true,
+    },
+  ])('handles replay abort: $name', async ({ abort, rearm, synthetic }) => {
     const replayGate = new SharedArrayBuffer(4)
     const replayBlocked = Promise.withResolvers()
     const pool = new DynamicThreadPool(
@@ -1760,6 +1820,11 @@ describe('Runtime task function replay', () => {
         })
       )
       const controller = new AbortController()
+      if (abort) {
+        controller.signal.addEventListener('abort', event => {
+          event.stopImmediatePropagation()
+        })
+      }
       const reason = new Error('Cancelled during runtime replay')
       const data = { buffer: new ArrayBuffer(8) }
       const cancelled = pool
@@ -1773,10 +1838,21 @@ describe('Runtime task function replay', () => {
       tasks.push(live)
       await bounded(replayBlocked.promise)
       expect(data.buffer.byteLength).toBe(8)
-      controller.abort(reason)
-      expect((await bounded(cancelled)).error).toBe(reason)
-      expect(data.buffer.byteLength).toBe(8)
+      if (synthetic) {
+        controller.signal.dispatchEvent(new Event('abort'))
+      }
+      if (rearm === true) {
+        await Promise.resolve()
+      }
+      if (abort) {
+        controller.abort(reason)
+        expect((await bounded(cancelled)).error).toBe(reason)
+        expect(data.buffer.byteLength).toBe(8)
+      }
       release(replayGate)
+      if (!abort) {
+        expect((await bounded(cancelled)).value.buffer.byteLength).toBe(8)
+      }
       expect(await bounded(live)).toStrictEqual({ id: 'live' })
       expect(pool.hasTaskFunction('runtime')).toBe(true)
       expect(errors).toStrictEqual([])
