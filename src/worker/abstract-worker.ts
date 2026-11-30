@@ -819,9 +819,10 @@ export abstract class AbstractWorker<
     }
     const then: unknown = Reflect.get(result, 'then')
     if (typeof then === 'function') {
-      // The declared result type determines the callable's fulfillment type.
       const promiseThen = then as PromiseLike<Result>['then']
-      // Keep native promise assimilation without reading the result's getter again.
+      // This adapter is intentionally thenable: native assimilation reads its
+      // method instead of re-reading the task result's getter. It also handles
+      // a thrown value in the same job that invokes the captured method.
       return Promise.resolve({
         then (...args: Parameters<typeof promiseThen>): void {
           Reflect.apply(promiseThen, result, args)
