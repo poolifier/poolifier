@@ -1780,9 +1780,21 @@ describe('Runtime task function replay', () => {
     }
   })
 
-  it.each([0, 1, 2])('handles replay abort scenario %i', async scenario => {
-    const synthetic = scenario !== 0
-    const abort = scenario !== 1
+  it.each([
+    { abort: true, name: 'stopped propagation', synthetic: false },
+    { abort: false, name: 'synthetic event only', synthetic: true },
+    {
+      abort: true,
+      name: 'same-turn abort after a synthetic event',
+      synthetic: true,
+    },
+    {
+      abort: true,
+      name: 'abort after listener re-arm',
+      rearm: true,
+      synthetic: true,
+    },
+  ])('handles replay abort: $name', async ({ abort, rearm, synthetic }) => {
     const replayGate = new SharedArrayBuffer(4)
     const replayBlocked = Promise.withResolvers()
     const pool = new DynamicThreadPool(
@@ -1828,6 +1840,9 @@ describe('Runtime task function replay', () => {
       expect(data.buffer.byteLength).toBe(8)
       if (synthetic) {
         controller.signal.dispatchEvent(new Event('abort'))
+      }
+      if (rearm === true) {
+        await Promise.resolve()
       }
       if (abort) {
         controller.abort(reason)
