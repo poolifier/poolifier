@@ -122,15 +122,19 @@ describe('Weighted round robin worker choice strategy test suite', () => {
       const strategy = new Strategy(pool)
       const [, first, second] = pool.workerNodes
       const firstMeasurement = getMeasurement(first.usage)
+      const firstWaitTime = first.usage.waitTime
       const secondWaitTime = second.usage.waitTime
       const firstReady = first.info.ready
       const workerNodeKeysSet = new Set([1, 2])
 
       try {
         firstMeasurement.aggregate = 2
-        secondWaitTime.aggregate = 1
+        firstWaitTime.aggregate = 2
+        secondWaitTime.aggregate = 3
+        // The second worker has the lower sum, but the higher maximum.
         expect(strategy.choose(workerNodeKeysSet)).toBe(2)
 
+        delete firstWaitTime.aggregate
         secondWaitTime.aggregate = 2
         expect(strategy.choose(workerNodeKeysSet)).toBe(1)
 
@@ -140,6 +144,7 @@ describe('Weighted round robin worker choice strategy test suite', () => {
       } finally {
         first.info.ready = firstReady
         delete firstMeasurement.aggregate
+        delete firstWaitTime.aggregate
         delete secondWaitTime.aggregate
       }
     }
