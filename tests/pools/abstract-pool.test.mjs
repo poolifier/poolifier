@@ -1519,6 +1519,57 @@ describe('Abstract pool test suite', () => {
 
   it.each([
     [
+      'cluster',
+      DynamicClusterPool,
+      './tests/worker-files/cluster/testWorker.mjs',
+    ],
+    ['thread', DynamicThreadPool, './tests/worker-files/thread/testWorker.mjs'],
+  ])(
+    'emits %s growth and teardown events through a proxy',
+    async (_, Pool, workerFile) => {
+      class CustomPool extends Pool {
+        growIfNeeded () {
+          if (this.shallCreateDynamicWorker()) {
+            this.createAndSetupDynamicWorkerNode()
+          }
+        }
+      }
+      const pool = new Proxy(new CustomPool(0, 1, workerFile), {
+        get: (target, key, receiver) =>
+          typeof key === 'symbol'
+            ? undefined
+            : Reflect.get(target, key, receiver),
+        getOwnPropertyDescriptor: (target, key) =>
+          typeof key === 'symbol'
+            ? undefined
+            : Reflect.getOwnPropertyDescriptor(target, key),
+        getPrototypeOf: () => null,
+        has: (target, key) =>
+          typeof key !== 'symbol' && Reflect.has(target, key),
+      })
+      const events = []
+      for (const event of [PoolEvents.full, PoolEvents.fullEnd, PoolEvents.empty]) {
+        pool.emitter.on(event, ({ workerNodes }) => {
+          events.push([event, workerNodes])
+        })
+      }
+      try {
+        pool.growIfNeeded()
+        expect(events).toStrictEqual([[PoolEvents.full, 1]])
+        await pool.execute({ n: 1 })
+      } finally {
+        await pool.destroy()
+      }
+      expect(events).toStrictEqual([
+        [PoolEvents.full, 1],
+        [PoolEvents.fullEnd, 0],
+        [PoolEvents.empty, 0],
+      ])
+    }
+  )
+
+  it.each([
+    [
       'dynamic cluster',
       PoolTypes.dynamic,
       DynamicClusterPool,

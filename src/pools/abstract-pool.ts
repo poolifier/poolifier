@@ -79,18 +79,21 @@ import {
 import { version } from './version.js'
 import { WorkerNode } from './worker-node.js'
 
-// Fixed pools store false; own-property checks bypass proxy get/has traps.
-const dynamicPoolState = Symbol('dynamicPoolState')
-
 interface DynamicPoolState {
   emptyEventEmitted: boolean
   fullEventEmitted: boolean
 }
 
-const getPoolMode = (pool: object): DynamicPoolState | false | undefined => {
-  const descriptor = Object.getOwnPropertyDescriptor(pool, dynamicPoolState)
-  return descriptor?.value as DynamicPoolState | false | undefined
-}
+// Forwarding proxies share the underlying pool's worker array.
+const dynamicPoolStates = new WeakMap<readonly unknown[], DynamicPoolState>()
+
+const getDynamicPoolState = (
+  pool: { readonly workerNodes: readonly unknown[] },
+  maximumNumberOfWorkers: number | undefined
+): DynamicPoolState | undefined =>
+  maximumNumberOfWorkers == null
+    ? undefined
+    : dynamicPoolStates.get(pool.workerNodes)
 
 const hasDynamicPoolMarker = (pool: object): boolean => {
   let owner: null | object = pool
@@ -98,11 +101,6 @@ const hasDynamicPoolMarker = (pool: object): boolean => {
     owner = Object.getPrototypeOf(owner) as null | object
   }
   return owner != null || DYNAMIC_POOL_SIZE_CHECK in pool
-}
-
-const isDynamicPool = (pool: object): boolean => {
-  const mode = getPoolMode(pool)
-  return mode == null ? hasDynamicPoolMarker(pool) : mode !== false
 }
 
 const isDynamicPoolEmpty = (
@@ -455,7 +453,7 @@ export abstract class AbstractPool<
    */
   protected get backPressure (): boolean {
     return (
-      (!isDynamicPool(this) ||
+      (getDynamicPoolState(this, this.maximumNumberOfWorkers) == null ||
         isDynamicPoolFull(
           this.workerNodes.length,
           this.minimumNumberOfWorkers,
@@ -471,7 +469,7 @@ export abstract class AbstractPool<
    */
   protected get busy (): boolean {
     return (
-      (!isDynamicPool(this) ||
+      (getDynamicPoolState(this, this.maximumNumberOfWorkers) == null ||
         isDynamicPoolFull(
           this.workerNodes.length,
           this.minimumNumberOfWorkers,
@@ -647,21 +645,16 @@ export abstract class AbstractPool<
     checkFilePath(this.filePath)
     this.#checkMinimumNumberOfWorkers(this.minimumNumberOfWorkers)
     this.checkPoolOptions(this.opts)
-    let mode: DynamicPoolState | false = false
     if (hasDynamicPoolMarker(this)) {
       checkDynamicPoolSize(
         this.minimumNumberOfWorkers,
         this.maximumNumberOfWorkers
       )
-      mode = {
+      dynamicPoolStates.set(this.workerNodes, {
         emptyEventEmitted: false,
         fullEventEmitted: false,
-      }
+      })
     }
-    const descriptor = Object.create(null) as PropertyDescriptor
-    descriptor.configurable = true
-    descriptor.value = mode
-    Object.defineProperty(this, dynamicPoolState, descriptor)
 
     this.chooseWorkerNode = this.chooseWorkerNode.bind(this)
     this.executeTask = this.executeTask.bind(this)
@@ -1198,8 +1191,8 @@ export abstract class AbstractPool<
    */
   protected checkAndEmitDynamicWorkerCreationEvents (): void {
     if (this.emitter == null) return
-    const state = getPoolMode(this)
-    if (state == null || state === false) return
+    const state = getDynamicPoolState(this, this.maximumNumberOfWorkers)
+    if (state == null) return
     if (
       !state.fullEventEmitted &&
       isDynamicPoolFull(
@@ -1225,8 +1218,8 @@ export abstract class AbstractPool<
    */
   protected checkAndEmitDynamicWorkerDestructionEvents (): void {
     if (this.emitter == null) return
-    const state = getPoolMode(this)
-    if (state == null || state === false) return
+    const state = getDynamicPoolState(this, this.maximumNumberOfWorkers)
+    if (state == null) return
     if (
       state.fullEventEmitted &&
       !isDynamicPoolFull(
@@ -1588,7 +1581,7 @@ export abstract class AbstractPool<
    */
   protected shallCreateDynamicWorker (): boolean {
     return (
-      isDynamicPool(this) &&
+      getDynamicPoolState(this, this.maximumNumberOfWorkers) != null &&
       this.started &&
       !this.destroying &&
       ((!isDynamicPoolFull(
