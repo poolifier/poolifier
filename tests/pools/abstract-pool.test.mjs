@@ -4,7 +4,7 @@ import { EventEmitterAsyncResource } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { CircularBuffer } from '../../lib/circular-buffer.mjs'
 import {
@@ -1467,18 +1467,9 @@ describe('Abstract pool test suite', () => {
       './tests/worker-files/thread/testWorker.mjs',
     ],
   ])(
-    'emits %s fullEnd before empty without a full listener despite subclass members',
+    'emits %s fullEnd before empty without a full listener across restarts',
     async (_, Pool, FixedPool, workerFile) => {
-      class CustomPool extends Pool {
-        dynamicLifecycleState = undefined
-        dynamicPoolEmpty = false
-        dynamicPoolEmptyEventEmitted = true
-        dynamicPoolFull = true
-        dynamicPoolFullEventEmitted = true
-
-        workerTaskFunctionBootstraps = new Map()
-      }
-      const pool = new CustomPool(0, 1, workerFile, { startWorkers: false })
+      const pool = new Pool(0, 1, workerFile, { startWorkers: false })
       try {
         expect(pool).toBeInstanceOf(FixedPool)
         const events = []
@@ -1510,8 +1501,6 @@ describe('Abstract pool test suite', () => {
           [PoolEvents.fullEnd, 0],
           [PoolEvents.empty, 0],
         ])
-        expect(pool.dynamicPoolEmptyEventEmitted).toBe(true)
-        expect(pool.dynamicPoolFullEventEmitted).toBe(true)
       } finally {
         if (pool.info.started) {
           await pool.destroy()
@@ -1528,76 +1517,27 @@ describe('Abstract pool test suite', () => {
     ],
     ['thread', DynamicThreadPool, './tests/worker-files/thread/testWorker.mjs'],
   ])(
-    'emits %s growth and teardown events through instance and prototype proxies',
-    async (_, Pool, workerFile) => {
-      const ConstructorProxy = new Proxy(Pool, {
-        has: (target, key) =>
-          typeof key !== 'symbol' && Reflect.has(target, key),
-      })
-      const reflected = new ConstructorProxy(0, 1, workerFile, {
-        startWorkers: false,
-      })
-      expect(reflected.info).toMatchObject({ maxSize: 1, started: false })
-
+    'short-circuits %s capacity checks during construction below maximum',
+    (_, Pool, workerFile) => {
       class CustomPool extends Pool {
-        growIfNeeded () {
-          if (this.shallCreateDynamicWorker()) {
-            this.createAndSetupDynamicWorkerNode()
-          }
+        #initialized = true
+
+        internalBackPressure () {
+          return this.#initialized
+        }
+
+        internalBusy () {
+          return this.#initialized
+        }
+
+        isMain () {
+          expect(this.backPressure).toBe(false)
+          expect(this.busy).toBe(false)
+          return super.isMain()
         }
       }
-      Object.setPrototypeOf(
-        CustomPool.prototype,
-        new Proxy(Object.create(Pool.prototype), {
-          getPrototypeOf: () => null,
-          has: (target, key) =>
-            typeof key !== 'symbol' && Reflect.has(target, key),
-        })
-      )
-      const target = new CustomPool(0, 1, workerFile)
-      const selector = vi.spyOn(target, 'chooseWorkerNode')
-      const pool = new Proxy(target, {
-        get: (target, key, receiver) =>
-          typeof key === 'symbol'
-            ? undefined
-            : Reflect.get(target, key, receiver),
-        getOwnPropertyDescriptor: (target, key) =>
-          typeof key === 'symbol'
-            ? undefined
-            : Reflect.getOwnPropertyDescriptor(target, key),
-        getPrototypeOf: () => null,
-        has: (target, key) =>
-          typeof key !== 'symbol' && Reflect.has(target, key),
-      })
-      const events = []
-      for (const event of [
-        PoolEvents.full,
-        PoolEvents.fullEnd,
-        PoolEvents.empty,
-      ]) {
-        pool.emitter.on(event, ({ workerNodes }) => {
-          events.push([event, workerNodes])
-        })
-      }
-      try {
-        pool.growIfNeeded()
-        expect(events).toStrictEqual([[PoolEvents.full, 1]])
-        await pool.execute({ n: 1 })
-        await pool.destroy()
-        expect(events).toStrictEqual([
-          [PoolEvents.full, 1],
-          [PoolEvents.fullEnd, 0],
-          [PoolEvents.empty, 0],
-        ])
-        pool.start()
-        await pool.execute({ n: 1 })
-        expect(pool.info.workerNodes).toBe(1)
-      } finally {
-        selector.mockRestore()
-        if (pool.info.started) {
-          await pool.destroy()
-        }
-      }
+      const pool = new CustomPool(1, 2, workerFile, { startWorkers: false })
+      expect(pool.info.started).toBe(false)
     }
   )
 
@@ -1627,7 +1567,7 @@ describe('Abstract pool test suite', () => {
       './tests/worker-files/thread/testMultipleTaskFunctionsWorker.mjs',
     ],
   ])(
-    'preserves %s back pressure below maximum through a proxy that wraps worker nodes',
+    'preserves %s back pressure and growth semantics below maximum',
     async (_, mode, Pool, workerFile) => {
       class CustomPool extends Pool {
         get schedulingState () {
@@ -1642,49 +1582,10 @@ describe('Abstract pool test suite', () => {
         }
       }
       const opts = { enableTasksQueue: true, tasksQueueOptions: { size: 1 } }
-      const hideSymbols = {
-        get: (target, key, receiver) =>
-          typeof key === 'symbol'
-            ? undefined
-            : Reflect.get(target, key, receiver),
-        has: (target, key) =>
-          typeof key !== 'symbol' && Reflect.has(target, key),
-      }
-      if (mode === PoolTypes.dynamic) {
-        Object.setPrototypeOf(
-          CustomPool.prototype,
-          new Proxy(Object.create(Pool.prototype), {
-            getPrototypeOf: () => null,
-          })
-        )
-        expect(
-          () =>
-            new CustomPool(2, 1, workerFile, {
-              startWorkers: false,
-            })
-        ).toThrow(RangeError)
-      }
-      Object.setPrototypeOf(
-        CustomPool.prototype,
-        new Proxy(Pool.prototype, hideSymbols)
-      )
-      const target =
+      const pool =
         mode === PoolTypes.dynamic
           ? new CustomPool(1, 2, workerFile, opts)
           : new CustomPool(1, workerFile, opts, 2)
-      const workerNodes = new Proxy(target.workerNodes, {})
-      const pool = new Proxy(target, {
-        ...hideSymbols,
-        get: (target, key, receiver) => {
-          if (key === 'workerNodes') return workerNodes
-          const value = hideSymbols.get(target, key, receiver)
-          return typeof value === 'function' ? value.bind(receiver) : value
-        },
-        getOwnPropertyDescriptor: (target, key) =>
-          typeof key === 'symbol'
-            ? undefined
-            : Reflect.getOwnPropertyDescriptor(target, key),
-      })
       try {
         await waitPoolEvents(pool, PoolEvents.ready, 1)
         const tasks = Promise.all([

@@ -1,5 +1,4 @@
 import { type PoolType, PoolTypes } from '../pool.js'
-import { markDynamicPoolConstructor } from '../utils.js'
 import { FixedThreadPool, type ThreadPoolOptions } from './fixed.js'
 
 /**
@@ -16,8 +15,9 @@ export class DynamicThreadPool<
   Data = unknown,
   Response = unknown
 > extends FixedThreadPool<Data, Response> {
-  static {
-    markDynamicPoolConstructor(this)
+  /** @inheritDoc */
+  protected override get supportsDynamicWorkers (): boolean {
+    return true
   }
 
   /** @inheritDoc */

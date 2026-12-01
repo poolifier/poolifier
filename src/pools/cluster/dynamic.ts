@@ -1,5 +1,4 @@
 import { type PoolType, PoolTypes } from '../pool.js'
-import { markDynamicPoolConstructor } from '../utils.js'
 import { type ClusterPoolOptions, FixedClusterPool } from './fixed.js'
 
 /**
@@ -16,8 +15,9 @@ export class DynamicClusterPool<
   Data = unknown,
   Response = unknown
 > extends FixedClusterPool<Data, Response> {
-  static {
-    markDynamicPoolConstructor(this)
+  /** @inheritDoc */
+  protected override get supportsDynamicWorkers (): boolean {
+    return true
   }
 
   /** @inheritDoc */
