@@ -1512,8 +1512,11 @@ describe('Abstract pool test suite', () => {
   ])(
     'reports %s worker back pressure without pool back pressure below capacity through a proxy',
     async (_, Pool, workerFile) => {
+      class CustomPool extends Pool {
+        isDynamicPool = false
+      }
       const pool = new Proxy(
-        new Pool(1, 2, workerFile, {
+        new CustomPool(1, 2, workerFile, {
           enableTasksQueue: true,
           tasksQueueOptions: { size: 1 },
         }),

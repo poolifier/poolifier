@@ -79,6 +79,8 @@ import {
 import { version } from './version.js'
 import { WorkerNode } from './worker-node.js'
 
+const dynamicPoolMode = Symbol('dynamicPoolMode')
+
 /**
  * Base class that implements some shared logic for all poolifier pools.
  * @template Worker - Type of worker which manages this pool.
@@ -418,7 +420,7 @@ export abstract class AbstractPool<
    */
   protected get backPressure (): boolean {
     return (
-      (!this.isDynamicPool || this.dynamicPoolFull) &&
+      (!this[dynamicPoolMode] || this.dynamicPoolFull) &&
       this.internalBackPressure()
     )
   }
@@ -428,7 +430,7 @@ export abstract class AbstractPool<
    * @returns The pool busyness boolean status.
    */
   protected get busy (): boolean {
-    return (!this.isDynamicPool || this.dynamicPoolFull) && this.internalBusy()
+    return (!this[dynamicPoolMode] || this.dynamicPoolFull) && this.internalBusy()
   }
 
   /**
@@ -462,6 +464,8 @@ export abstract class AbstractPool<
 
   private dynamicPoolFullEventEmitted = false
 
+  private readonly [dynamicPoolMode]: boolean
+
   /**
    * Failed bootstraps retain native readiness outside active waits.
    */
@@ -469,8 +473,6 @@ export abstract class AbstractPool<
     IWorkerNode<Worker, Data>,
     boolean
   >()
-
-  private readonly isDynamicPool: boolean
 
   private pendingTaskFunctionOperations = 0
 
@@ -614,8 +616,8 @@ export abstract class AbstractPool<
     checkFilePath(this.filePath)
     this.#checkMinimumNumberOfWorkers(this.minimumNumberOfWorkers)
     this.checkPoolOptions(this.opts)
-    this.isDynamicPool = DYNAMIC_POOL_SIZE_CHECK in this
-    if (this.isDynamicPool) {
+    this[dynamicPoolMode] = DYNAMIC_POOL_SIZE_CHECK in this
+    if (this[dynamicPoolMode]) {
       checkDynamicPoolSize(
         this.minimumNumberOfWorkers,
         this.maximumNumberOfWorkers
@@ -1156,7 +1158,7 @@ export abstract class AbstractPool<
    * Emits dynamic worker creation events.
    */
   protected checkAndEmitDynamicWorkerCreationEvents (): void {
-    if (this.isDynamicPool && this.emitter != null) {
+    if (this[dynamicPoolMode] && this.emitter != null) {
       if (!this.dynamicPoolFullEventEmitted && this.dynamicPoolFull) {
         this.emitter.listenerCount(PoolEvents.full) > 0 &&
           this.emitter.emit(PoolEvents.full, this.info)
@@ -1172,7 +1174,7 @@ export abstract class AbstractPool<
    * Emits dynamic worker destruction events.
    */
   protected checkAndEmitDynamicWorkerDestructionEvents (): void {
-    if (this.isDynamicPool && this.emitter != null) {
+    if (this[dynamicPoolMode] && this.emitter != null) {
       if (this.dynamicPoolFullEventEmitted && !this.dynamicPoolFull) {
         this.emitter.listenerCount(PoolEvents.fullEnd) > 0 &&
           this.emitter.emit(PoolEvents.fullEnd, this.info)
@@ -1525,7 +1527,7 @@ export abstract class AbstractPool<
    */
   protected shallCreateDynamicWorker (): boolean {
     return (
-      this.isDynamicPool &&
+      this[dynamicPoolMode] &&
       this.started &&
       !this.destroying &&
       ((!this.dynamicPoolFull && this.internalBusy()) || this.dynamicPoolEmpty)
