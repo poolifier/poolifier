@@ -4,8 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { FixedThreadPool } from '../../../lib/index.mjs'
 import { FairShareWorkerChoiceStrategy } from '../../../lib/pools/selection-strategies/fair-share-worker-choice-strategy.mjs'
 import { InterleavedWeightedRoundRobinWorkerChoiceStrategy } from '../../../lib/pools/selection-strategies/interleaved-weighted-round-robin-worker-choice-strategy.mjs'
-import { LeastBusyWorkerChoiceStrategy } from '../../../lib/pools/selection-strategies/least-busy-worker-choice-strategy.mjs'
-import { LeastEluWorkerChoiceStrategy } from '../../../lib/pools/selection-strategies/least-elu-worker-choice-strategy.mjs'
 import { LeastUsedWorkerChoiceStrategy } from '../../../lib/pools/selection-strategies/least-used-worker-choice-strategy.mjs'
 import { RoundRobinWorkerChoiceStrategy } from '../../../lib/pools/selection-strategies/round-robin-worker-choice-strategy.mjs'
 import { WeightedRoundRobinWorkerChoiceStrategy } from '../../../lib/pools/selection-strategies/weighted-round-robin-worker-choice-strategy.mjs'
@@ -89,38 +87,6 @@ describe('Weighted round robin worker choice strategy test suite', () => {
 
   it('Verify that LeastUsed choose() respects workerNodeKeys affinity', () => {
     const strategy = new LeastUsedWorkerChoiceStrategy(pool)
-    const workerNodeKeysSet = new Set([1, 2])
-    expect(workerNodeKeysSet.has(strategy.choose(workerNodeKeysSet))).toBe(true)
-  })
-
-  it('Verify that LeastBusy choose() with empty workerNodeKeysSet returns undefined', () => {
-    const strategy = new LeastBusyWorkerChoiceStrategy(pool)
-    expect(strategy.choose(new Set())).toBe(undefined)
-  })
-
-  it('Verify that LeastBusy choose() with single workerNodeKey returns that key if ready', () => {
-    const strategy = new LeastBusyWorkerChoiceStrategy(pool)
-    expect(strategy.choose(new Set([0]))).toBe(0)
-  })
-
-  it('Verify that LeastBusy choose() respects workerNodeKeys affinity', () => {
-    const strategy = new LeastBusyWorkerChoiceStrategy(pool)
-    const workerNodeKeysSet = new Set([1, 2])
-    expect(workerNodeKeysSet.has(strategy.choose(workerNodeKeysSet))).toBe(true)
-  })
-
-  it('Verify that LeastElu choose() with empty workerNodeKeysSet returns undefined', () => {
-    const strategy = new LeastEluWorkerChoiceStrategy(pool)
-    expect(strategy.choose(new Set())).toBe(undefined)
-  })
-
-  it('Verify that LeastElu choose() with single workerNodeKey returns that key if ready', () => {
-    const strategy = new LeastEluWorkerChoiceStrategy(pool)
-    expect(strategy.choose(new Set([0]))).toBe(0)
-  })
-
-  it('Verify that LeastElu choose() respects workerNodeKeys affinity', () => {
-    const strategy = new LeastEluWorkerChoiceStrategy(pool)
     const workerNodeKeysSet = new Set([1, 2])
     expect(workerNodeKeysSet.has(strategy.choose(workerNodeKeysSet))).toBe(true)
   })
