@@ -4,7 +4,7 @@ import { EventEmitterAsyncResource } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { CircularBuffer } from '../../lib/circular-buffer.mjs'
 import {
@@ -1527,6 +1527,15 @@ describe('Abstract pool test suite', () => {
   ])(
     'emits %s growth and teardown events through instance and prototype proxies',
     async (_, Pool, workerFile) => {
+      const ConstructorProxy = new Proxy(Pool, {
+        has: (target, key) =>
+          typeof key !== 'symbol' && Reflect.has(target, key),
+      })
+      const reflected = new ConstructorProxy(0, 1, workerFile, {
+        startWorkers: false,
+      })
+      expect(reflected.info).toMatchObject({ maxSize: 1, started: false })
+
       class CustomPool extends Pool {
         growIfNeeded () {
           if (this.shallCreateDynamicWorker()) {
@@ -1542,7 +1551,9 @@ describe('Abstract pool test suite', () => {
             typeof key !== 'symbol' && Reflect.has(target, key),
         })
       )
-      const pool = new Proxy(new CustomPool(0, 1, workerFile), {
+      const target = new CustomPool(0, 1, workerFile)
+      const selector = vi.spyOn(target, 'chooseWorkerNode')
+      const pool = new Proxy(target, {
         get: (target, key, receiver) =>
           typeof key === 'symbol'
             ? undefined
@@ -1569,14 +1580,21 @@ describe('Abstract pool test suite', () => {
         pool.growIfNeeded()
         expect(events).toStrictEqual([[PoolEvents.full, 1]])
         await pool.execute({ n: 1 })
-      } finally {
         await pool.destroy()
+        expect(events).toStrictEqual([
+          [PoolEvents.full, 1],
+          [PoolEvents.fullEnd, 0],
+          [PoolEvents.empty, 0],
+        ])
+        pool.start()
+        await pool.execute({ n: 1 })
+        expect(pool.info.workerNodes).toBe(1)
+      } finally {
+        selector.mockRestore()
+        if (pool.info.started) {
+          await pool.destroy()
+        }
       }
-      expect(events).toStrictEqual([
-        [PoolEvents.full, 1],
-        [PoolEvents.fullEnd, 0],
-        [PoolEvents.empty, 0],
-      ])
     }
   )
 
@@ -1654,10 +1672,11 @@ describe('Abstract pool test suite', () => {
       const workerNodes = new Proxy(target.workerNodes, {})
       const pool = new Proxy(target, {
         ...hideSymbols,
-        get: (target, key, receiver) =>
-          key === 'workerNodes'
-            ? workerNodes
-            : hideSymbols.get(target, key, receiver),
+        get: (target, key, receiver) => {
+          if (key === 'workerNodes') return workerNodes
+          const value = hideSymbols.get(target, key, receiver)
+          return typeof value === 'function' ? value.bind(receiver) : value
+        },
         getOwnPropertyDescriptor: (target, key) =>
           typeof key === 'symbol'
             ? undefined

@@ -529,6 +529,7 @@ export const checkFilePath = (filePath: string | undefined): void => {
 }
 
 const dynamicPoolMarker = Symbol('dynamicPool')
+const dynamicPoolConstructors = new WeakSet<object>()
 
 /**
  * Marks a dynamic pool constructor and its prototype.
@@ -541,7 +542,7 @@ export const markDynamicPoolConstructor = (constructor: {
 }): void => {
   const descriptor = Object.create(null) as PropertyDescriptor
   descriptor.value = true
-  Object.defineProperty(constructor, dynamicPoolMarker, descriptor)
+  dynamicPoolConstructors.add(constructor)
   Object.defineProperty(constructor.prototype, dynamicPoolMarker, descriptor)
 }
 
@@ -552,8 +553,14 @@ export const markDynamicPoolConstructor = (constructor: {
  * @returns Whether the pool is dynamic.
  * @internal
  */
-export const isDynamicPool = (constructor: object, pool: object): boolean =>
-  dynamicPoolMarker in constructor || dynamicPoolMarker in pool
+export const isDynamicPool = (constructor: object, pool: object): boolean => {
+  let candidate: null | object = constructor
+  while (candidate != null) {
+    if (dynamicPoolConstructors.has(candidate)) return true
+    candidate = Object.getPrototypeOf(candidate) as null | object
+  }
+  return dynamicPoolMarker in pool
+}
 
 export const checkDynamicPoolSize = (
   min: number,
