@@ -1467,9 +1467,15 @@ describe('Abstract pool test suite', () => {
       './tests/worker-files/thread/testWorker.mjs',
     ],
   ])(
-    'emits %s fullEnd before empty without a full listener',
+    'emits %s fullEnd before empty without a full listener despite subclass members',
     async (_, Pool, FixedPool, workerFile) => {
-      const pool = new Pool(0, 1, workerFile, { startWorkers: false })
+      class CustomPool extends Pool {
+        dynamicPoolEmpty = false
+        dynamicPoolEmptyEventEmitted = true
+        dynamicPoolFull = true
+        dynamicPoolFullEventEmitted = true
+      }
+      const pool = new CustomPool(0, 1, workerFile, { startWorkers: false })
       try {
         expect(pool).toBeInstanceOf(FixedPool)
         const events = []
@@ -1490,6 +1496,8 @@ describe('Abstract pool test suite', () => {
           [PoolEvents.fullEnd, 0],
           [PoolEvents.empty, 0],
         ])
+        expect(pool.dynamicPoolEmptyEventEmitted).toBe(true)
+        expect(pool.dynamicPoolFullEventEmitted).toBe(true)
       } finally {
         if (pool.info.started) {
           await pool.destroy()
@@ -1500,32 +1508,53 @@ describe('Abstract pool test suite', () => {
 
   it.each([
     [
-      'cluster',
+      'dynamic cluster',
+      PoolTypes.dynamic,
       DynamicClusterPool,
       './tests/worker-files/cluster/testMultipleTaskFunctionsWorker.mjs',
     ],
     [
-      'thread',
+      'dynamic thread',
+      PoolTypes.dynamic,
       DynamicThreadPool,
       './tests/worker-files/thread/testMultipleTaskFunctionsWorker.mjs',
     ],
+    [
+      'fixed cluster',
+      PoolTypes.fixed,
+      FixedClusterPool,
+      './tests/worker-files/cluster/testMultipleTaskFunctionsWorker.mjs',
+    ],
+    [
+      'fixed thread',
+      PoolTypes.fixed,
+      FixedThreadPool,
+      './tests/worker-files/thread/testMultipleTaskFunctionsWorker.mjs',
+    ],
   ])(
-    'reports %s worker back pressure without pool back pressure below capacity through a proxy',
-    async (_, Pool, workerFile) => {
+    'preserves %s back pressure below maximum through a proxy that hides symbols',
+    async (_, mode, Pool, workerFile) => {
       class CustomPool extends Pool {
-        isDynamicPool = false
-      }
-      const pool = new Proxy(
-        new CustomPool(1, 2, workerFile, {
-          enableTasksQueue: true,
-          tasksQueueOptions: { size: 1 },
-        }),
-        {
-          has: (target, key) =>
-            typeof key === 'symbol'
-              ? Object.hasOwn(target, key)
-              : Reflect.has(target, key),
+        get type () {
+          return PoolTypes.dynamic
         }
+      }
+      const opts = { enableTasksQueue: true, tasksQueueOptions: { size: 1 } }
+      const hideSymbols = {
+        get: (target, key, receiver) =>
+          typeof key === 'symbol' ? undefined : Reflect.get(target, key, receiver),
+        has: (target, key) =>
+          typeof key !== 'symbol' && Reflect.has(target, key),
+      }
+      Object.setPrototypeOf(
+        CustomPool.prototype,
+        new Proxy(Pool.prototype, hideSymbols)
+      )
+      const pool = new Proxy(
+        mode === PoolTypes.dynamic
+          ? new CustomPool(1, 2, workerFile, opts)
+          : new CustomPool(1, workerFile, opts, 2),
+        hideSymbols
       )
       try {
         await waitPoolEvents(pool, PoolEvents.ready, 1)
@@ -1536,7 +1565,7 @@ describe('Abstract pool test suite', () => {
         const saturatedWorkerInfo = pool.info
         await expect(tasks).resolves.toStrictEqual([6, 24])
         expect(saturatedWorkerInfo).toMatchObject({
-          backPressure: false,
+          backPressure: mode === PoolTypes.fixed,
           backPressureWorkerNodes: 1,
           queuedTasks: 1,
           workerNodes: 1,
