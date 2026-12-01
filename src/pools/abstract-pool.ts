@@ -1590,7 +1590,10 @@ export abstract class AbstractPool<
         this.maximumNumberOfWorkers
       ) &&
         this.internalBusy()) ||
-        isDynamicPoolEmpty(this.workerNodes.length, this.minimumNumberOfWorkers))
+        isDynamicPoolEmpty(
+          this.workerNodes.length,
+          this.minimumNumberOfWorkers
+        ))
     )
   }
 

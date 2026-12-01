@@ -1542,7 +1542,9 @@ describe('Abstract pool test suite', () => {
       const opts = { enableTasksQueue: true, tasksQueueOptions: { size: 1 } }
       const hideSymbols = {
         get: (target, key, receiver) =>
-          typeof key === 'symbol' ? undefined : Reflect.get(target, key, receiver),
+          typeof key === 'symbol'
+            ? undefined
+            : Reflect.get(target, key, receiver),
         has: (target, key) =>
           typeof key !== 'symbol' && Reflect.has(target, key),
       }
