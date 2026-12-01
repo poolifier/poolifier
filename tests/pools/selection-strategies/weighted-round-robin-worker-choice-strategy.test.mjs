@@ -125,7 +125,9 @@ describe('Weighted round robin worker choice strategy test suite', () => {
       const firstWaitTime = first.usage.waitTime
       const secondWaitTime = second.usage.waitTime
       const firstReady = first.info.ready
-      const workerNodeKeysSet = new Set([1, 2])
+      // Affinity insertion order must not determine the winner on a tie.
+      // eslint-disable-next-line perfectionist/sort-sets
+      const workerNodeKeysSet = new Set([2, 1])
 
       try {
         firstMeasurement.aggregate = 2
