@@ -1566,9 +1566,12 @@ describe('Abstract pool test suite', () => {
             getPrototypeOf: () => null,
           })
         )
-        expect(() => new CustomPool(2, 1, workerFile, {
-          startWorkers: false,
-        })).toThrow(RangeError)
+        expect(
+          () =>
+            new CustomPool(2, 1, workerFile, {
+              startWorkers: false,
+            })
+        ).toThrow(RangeError)
       }
       Object.setPrototypeOf(
         CustomPool.prototype,

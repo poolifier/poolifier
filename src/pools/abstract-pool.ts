@@ -450,7 +450,8 @@ export abstract class AbstractPool<
    */
   protected get backPressure (): boolean {
     return (
-      ((!Object.hasOwn(this, dynamicPoolState) && !hasDynamicPoolMarker(this)) ||
+      ((!Object.hasOwn(this, dynamicPoolState) &&
+        !hasDynamicPoolMarker(this)) ||
         isDynamicPoolFull(
           this.workerNodes.length,
           this.minimumNumberOfWorkers,
@@ -466,7 +467,8 @@ export abstract class AbstractPool<
    */
   protected get busy (): boolean {
     return (
-      ((!Object.hasOwn(this, dynamicPoolState) && !hasDynamicPoolMarker(this)) ||
+      ((!Object.hasOwn(this, dynamicPoolState) &&
+        !hasDynamicPoolMarker(this)) ||
         isDynamicPoolFull(
           this.workerNodes.length,
           this.minimumNumberOfWorkers,
