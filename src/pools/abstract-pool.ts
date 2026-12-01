@@ -97,7 +97,7 @@ const hasDynamicPoolMarker = (pool: object): boolean => {
   while (owner != null && !Object.hasOwn(owner, DYNAMIC_POOL_SIZE_CHECK)) {
     owner = Object.getPrototypeOf(owner) as null | object
   }
-  return owner != null
+  return owner != null || DYNAMIC_POOL_SIZE_CHECK in pool
 }
 
 const isDynamicPoolEmpty = (
@@ -450,7 +450,7 @@ export abstract class AbstractPool<
    */
   protected get backPressure (): boolean {
     return (
-      (!Object.hasOwn(this, dynamicPoolState) ||
+      ((!Object.hasOwn(this, dynamicPoolState) && !hasDynamicPoolMarker(this)) ||
         isDynamicPoolFull(
           this.workerNodes.length,
           this.minimumNumberOfWorkers,
@@ -466,7 +466,7 @@ export abstract class AbstractPool<
    */
   protected get busy (): boolean {
     return (
-      (!Object.hasOwn(this, dynamicPoolState) ||
+      ((!Object.hasOwn(this, dynamicPoolState) && !hasDynamicPoolMarker(this)) ||
         isDynamicPoolFull(
           this.workerNodes.length,
           this.minimumNumberOfWorkers,

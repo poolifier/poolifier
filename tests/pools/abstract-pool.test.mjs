@@ -1496,6 +1496,17 @@ describe('Abstract pool test suite', () => {
           [PoolEvents.fullEnd, 0],
           [PoolEvents.empty, 0],
         ])
+        pool.emitter.on(PoolEvents.full, ({ workerNodes }) => {
+          events.push([PoolEvents.full, workerNodes])
+        })
+        pool.start()
+        await pool.execute()
+        await pool.destroy()
+        expect(events.slice(2)).toStrictEqual([
+          [PoolEvents.full, 1],
+          [PoolEvents.fullEnd, 0],
+          [PoolEvents.empty, 0],
+        ])
         expect(pool.dynamicPoolEmptyEventEmitted).toBe(true)
         expect(pool.dynamicPoolFullEventEmitted).toBe(true)
       } finally {
@@ -1548,6 +1559,17 @@ describe('Abstract pool test suite', () => {
         has: (target, key) =>
           typeof key !== 'symbol' && Reflect.has(target, key),
       }
+      if (mode === PoolTypes.dynamic) {
+        Object.setPrototypeOf(
+          CustomPool.prototype,
+          new Proxy(Object.create(Pool.prototype), {
+            getPrototypeOf: () => null,
+          })
+        )
+        expect(() => new CustomPool(2, 1, workerFile, {
+          startWorkers: false,
+        })).toThrow(RangeError)
+      }
       Object.setPrototypeOf(
         CustomPool.prototype,
         new Proxy(Pool.prototype, hideSymbols)
@@ -1556,7 +1578,13 @@ describe('Abstract pool test suite', () => {
         mode === PoolTypes.dynamic
           ? new CustomPool(1, 2, workerFile, opts)
           : new CustomPool(1, workerFile, opts, 2),
-        hideSymbols
+        {
+          ...hideSymbols,
+          getOwnPropertyDescriptor: (target, key) =>
+            typeof key === 'symbol'
+              ? undefined
+              : Reflect.getOwnPropertyDescriptor(target, key),
+        }
       )
       try {
         await waitPoolEvents(pool, PoolEvents.ready, 1)
