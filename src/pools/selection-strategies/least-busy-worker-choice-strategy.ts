@@ -1,5 +1,5 @@
 import type { IPool } from '../pool.js'
-import type { IWorker } from '../worker.js'
+import type { IWorker, WorkerUsage } from '../worker.js'
 
 import { DEFAULT_MEASUREMENT_STATISTICS_REQUIREMENTS } from '../utils.js'
 import { AbstractWorkerChoiceStrategy } from './abstract-worker-choice-strategy.js'
@@ -10,6 +10,9 @@ import {
   type WorkerChoiceStrategy,
   type WorkerChoiceStrategyOptions,
 } from './selection-strategies-types.js'
+
+const getWorkerNodeScore = (usage: WorkerUsage): number =>
+  (usage.waitTime.aggregate ?? 0) + (usage.runTime.aggregate ?? 0)
 
 /**
  * Selects the least busy worker.
@@ -55,7 +58,10 @@ export class LeastBusyWorkerChoiceStrategy<
   /** @inheritDoc */
   public choose (workerNodeKeysSet?: ReadonlySet<number>): number | undefined {
     this.setPreviousWorkerNodeKey(this.nextWorkerNodeKey)
-    this.nextWorkerNodeKey = this.leastBusyNextWorkerNodeKey(workerNodeKeysSet)
+    this.nextWorkerNodeKey = this.getMinimumScoreWorkerNodeKey(
+      getWorkerNodeScore,
+      workerNodeKeysSet
+    )
     return this.nextWorkerNodeKey
   }
 
@@ -72,34 +78,5 @@ export class LeastBusyWorkerChoiceStrategy<
   /** @inheritDoc */
   public update (): boolean {
     return true
-  }
-
-  private leastBusyNextWorkerNodeKey (
-    workerNodeKeysSet?: ReadonlySet<number>
-  ): number | undefined {
-    if (workerNodeKeysSet?.size === 0) {
-      return undefined
-    }
-    if (workerNodeKeysSet?.size === 1) {
-      return this.getSingleWorkerNodeKey(workerNodeKeysSet)
-    }
-    const chosenWorkerNodeKey = this.pool.workerNodes.reduce(
-      (minWorkerNodeKey: number, workerNode, workerNodeKey, workerNodes) => {
-        if (!this.isWorkerNodeEligible(workerNodeKey, workerNodeKeysSet)) {
-          return minWorkerNodeKey
-        }
-        if (minWorkerNodeKey === -1) {
-          return workerNodeKey
-        }
-        return (workerNode.usage.waitTime.aggregate ?? 0) +
-          (workerNode.usage.runTime.aggregate ?? 0) <
-          (workerNodes[minWorkerNodeKey].usage.waitTime.aggregate ?? 0) +
-            (workerNodes[minWorkerNodeKey].usage.runTime.aggregate ?? 0)
-          ? workerNodeKey
-          : minWorkerNodeKey
-      },
-      -1
-    )
-    return chosenWorkerNodeKey === -1 ? undefined : chosenWorkerNodeKey
   }
 }

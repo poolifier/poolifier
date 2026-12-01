@@ -1,5 +1,5 @@
 import type { IPool } from '../pool.js'
-import type { IWorker } from '../worker.js'
+import type { IWorker, WorkerUsage } from '../worker.js'
 import type {
   IWorkerChoiceStrategy,
   StrategyPolicy,
@@ -107,6 +107,38 @@ export abstract class AbstractWorkerChoiceStrategy<
       return undefined
     }
     return workerNodeKey
+  }
+
+  /**
+   * Selects the first eligible worker node with the lowest score.
+   * @param getScore - Computes a score from the worker node usage.
+   * @param workerNodeKeysSet - The worker node keys affinity set.
+   * @returns The selected worker node key, or `undefined` if none is eligible.
+   */
+  protected getMinimumScoreWorkerNodeKey (
+    getScore: (usage: WorkerUsage) => number,
+    workerNodeKeysSet?: ReadonlySet<number>
+  ): number | undefined {
+    if (workerNodeKeysSet?.size === 0) {
+      return undefined
+    }
+    if (workerNodeKeysSet?.size === 1) {
+      return this.getSingleWorkerNodeKey(workerNodeKeysSet)
+    }
+    const { workerNodes } = this.pool
+    let minWorkerNodeKey: number | undefined
+    let minScore = Infinity
+    for (let workerNodeKey = 0; workerNodeKey < workerNodes.length; workerNodeKey++) {
+      if (!this.isWorkerNodeEligible(workerNodeKey, workerNodeKeysSet)) {
+        continue
+      }
+      const score = getScore(workerNodes[workerNodeKey].usage)
+      if (minWorkerNodeKey == null || score < minScore) {
+        minWorkerNodeKey = workerNodeKey
+        minScore = score
+      }
+    }
+    return minWorkerNodeKey
   }
 
   /**

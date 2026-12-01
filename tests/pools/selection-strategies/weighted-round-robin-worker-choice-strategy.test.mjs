@@ -103,12 +103,6 @@ describe('Weighted round robin worker choice strategy test suite', () => {
     expect(strategy.choose(new Set([0]))).toBe(0)
   })
 
-  it('Verify that LeastBusy choose() respects workerNodeKeys affinity', () => {
-    const strategy = new LeastBusyWorkerChoiceStrategy(pool)
-    const workerNodeKeysSet = new Set([1, 2])
-    expect(workerNodeKeysSet.has(strategy.choose(workerNodeKeysSet))).toBe(true)
-  })
-
   it('Verify that LeastElu choose() with empty workerNodeKeysSet returns undefined', () => {
     const strategy = new LeastEluWorkerChoiceStrategy(pool)
     expect(strategy.choose(new Set())).toBe(undefined)
@@ -119,11 +113,37 @@ describe('Weighted round robin worker choice strategy test suite', () => {
     expect(strategy.choose(new Set([0]))).toBe(0)
   })
 
-  it('Verify that LeastElu choose() respects workerNodeKeys affinity', () => {
-    const strategy = new LeastEluWorkerChoiceStrategy(pool)
-    const workerNodeKeysSet = new Set([1, 2])
-    expect(workerNodeKeysSet.has(strategy.choose(workerNodeKeysSet))).toBe(true)
-  })
+  it.each([
+    ['LeastBusy', LeastBusyWorkerChoiceStrategy, usage => usage.runTime],
+    ['LeastElu', LeastEluWorkerChoiceStrategy, usage => usage.elu.active],
+  ])(
+    'Verify that %s choose() selects the first ready worker with the lowest score within affinity',
+    (_name, Strategy, getMeasurement) => {
+      const strategy = new Strategy(pool)
+      const [, first, second] = pool.workerNodes
+      const firstMeasurement = getMeasurement(first.usage)
+      const secondWaitTime = second.usage.waitTime
+      const firstReady = first.info.ready
+      const workerNodeKeysSet = new Set([2, 1])
+
+      try {
+        firstMeasurement.aggregate = 2
+        secondWaitTime.aggregate = 1
+        expect(strategy.choose(workerNodeKeysSet)).toBe(2)
+
+        secondWaitTime.aggregate = 2
+        expect(strategy.choose(workerNodeKeysSet)).toBe(1)
+
+        first.info.ready = false
+        expect(strategy.choose(workerNodeKeysSet)).toBe(2)
+        expect(strategy.choose(new Set([1]))).toBeUndefined()
+      } finally {
+        first.info.ready = firstReady
+        delete firstMeasurement.aggregate
+        delete secondWaitTime.aggregate
+      }
+    }
+  )
 
   it('Verify that FairShare choose() with empty workerNodeKeysSet returns undefined', () => {
     const strategy = new FairShareWorkerChoiceStrategy(pool)
