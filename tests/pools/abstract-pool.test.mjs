@@ -1453,6 +1453,51 @@ describe('Abstract pool test suite', () => {
     await pool.destroy()
   })
 
+  it.each([
+    [
+      'cluster',
+      DynamicClusterPool,
+      FixedClusterPool,
+      './tests/worker-files/cluster/testWorker.mjs',
+    ],
+    [
+      'thread',
+      DynamicThreadPool,
+      FixedThreadPool,
+      './tests/worker-files/thread/testWorker.mjs',
+    ],
+  ])(
+    'emits %s fullEnd before empty without a full listener',
+    async (_, Pool, FixedPool, workerFile) => {
+      const pool = new Pool(0, 1, workerFile, { startWorkers: false })
+      try {
+        expect(pool).toBeInstanceOf(FixedPool)
+        const events = []
+        pool.emitter.on(PoolEvents.fullEnd, ({ workerNodes }) => {
+          events.push([PoolEvents.fullEnd, workerNodes])
+        })
+        pool.emitter.on(PoolEvents.empty, ({ workerNodes }) => {
+          events.push([PoolEvents.empty, workerNodes])
+        })
+
+        expect(pool.info.ready).toBe(false)
+        pool.start()
+        expect(pool.info.ready).toBe(true)
+        expect(events).toStrictEqual([])
+        await pool.execute()
+        await pool.destroy()
+        expect(events).toStrictEqual([
+          [PoolEvents.fullEnd, 0],
+          [PoolEvents.empty, 0],
+        ])
+      } finally {
+        if (pool.info.started) {
+          await pool.destroy()
+        }
+      }
+    }
+  )
+
   it("Verify that pool event emitter 'full' and 'fullEnd' events can register a callback", async () => {
     const pool = new DynamicClusterPool(
       Math.floor(numberOfWorkers / 2),

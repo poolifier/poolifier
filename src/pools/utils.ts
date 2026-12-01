@@ -534,7 +534,7 @@ export const DYNAMIC_POOL_SIZE_CHECK: unique symbol = Symbol(
 )
 
 /**
- * Marks instances inheriting from a dynamic pool prototype for bounds validation.
+ * Marks instances inheriting from a dynamic pool prototype for bounds validation and lifecycle behavior.
  * @param prototype - A dynamic pool's prototype.
  * @internal
  */

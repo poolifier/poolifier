@@ -27,16 +27,6 @@ export class FixedThreadPool<
   Response = unknown
 > extends AbstractPool<Worker, Data, Response> {
   /** @inheritDoc */
-  protected get backPressure (): boolean {
-    return this.internalBackPressure()
-  }
-
-  /** @inheritDoc */
-  protected get busy (): boolean {
-    return this.internalBusy()
-  }
-
-  /** @inheritDoc */
   protected get type (): PoolType {
     return PoolTypes.fixed
   }
@@ -60,16 +50,6 @@ export class FixedThreadPool<
     maximumNumberOfThreads?: number
   ) {
     super(numberOfThreads, filePath, opts, maximumNumberOfThreads)
-  }
-
-  /** @inheritDoc */
-  protected checkAndEmitDynamicWorkerCreationEvents (): void {
-    /* noop */
-  }
-
-  /** @inheritDoc */
-  protected checkAndEmitDynamicWorkerDestructionEvents (): void {
-    /* noop */
   }
 
   /** @inheritDoc */
@@ -138,10 +118,5 @@ export class FixedThreadPool<
       } satisfies MessageValue<Data>,
       transferList
     )
-  }
-
-  /** @inheritDoc */
-  protected shallCreateDynamicWorker (): boolean {
-    return false
   }
 }

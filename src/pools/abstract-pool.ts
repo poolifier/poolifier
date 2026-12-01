@@ -416,13 +416,22 @@ export abstract class AbstractPool<
    * Whether the pool is back pressured or not.
    * @returns The pool back pressure boolean status.
    */
-  protected abstract get backPressure (): boolean
+  protected get backPressure (): boolean {
+    return (
+      (!(DYNAMIC_POOL_SIZE_CHECK in this) || this.#full) &&
+      this.internalBackPressure()
+    )
+  }
 
   /**
    * Whether the pool is busy or not.
    * @returns The pool busyness boolean status.
    */
-  protected abstract get busy (): boolean
+  protected get busy (): boolean {
+    return (
+      (!(DYNAMIC_POOL_SIZE_CHECK in this) || this.#full) && this.internalBusy()
+    )
+  }
 
   /**
    * The pool type.
@@ -435,6 +444,10 @@ export abstract class AbstractPool<
    * The worker type.
    */
   protected abstract get worker (): WorkerType
+
+  #emptyEventEmitted = false
+
+  #fullEventEmitted = false
 
   /**
    * Whether the pool back pressure event has been emitted or not.
@@ -521,6 +534,17 @@ export abstract class AbstractPool<
     IWorkerNode<Worker, Data>,
     Set<() => void>
   >()
+
+  get #empty (): boolean {
+    return this.minimumNumberOfWorkers === 0 && this.workerNodes.length === 0
+  }
+
+  get #full (): boolean {
+    return (
+      this.workerNodes.length >=
+      (this.maximumNumberOfWorkers ?? this.minimumNumberOfWorkers)
+    )
+  }
 
   /**
    * Whether the pool is ready or not.
@@ -1130,12 +1154,36 @@ export abstract class AbstractPool<
   /**
    * Emits dynamic worker creation events.
    */
-  protected abstract checkAndEmitDynamicWorkerCreationEvents (): void
+  protected checkAndEmitDynamicWorkerCreationEvents (): void {
+    if (DYNAMIC_POOL_SIZE_CHECK in this && this.emitter != null) {
+      if (!this.#fullEventEmitted && this.#full) {
+        this.emitter.listenerCount(PoolEvents.full) > 0 &&
+          this.emitter.emit(PoolEvents.full, this.info)
+        this.#fullEventEmitted = true
+      }
+      if (this.#emptyEventEmitted && !this.#empty) {
+        this.#emptyEventEmitted = false
+      }
+    }
+  }
 
   /**
    * Emits dynamic worker destruction events.
    */
-  protected abstract checkAndEmitDynamicWorkerDestructionEvents (): void
+  protected checkAndEmitDynamicWorkerDestructionEvents (): void {
+    if (DYNAMIC_POOL_SIZE_CHECK in this && this.emitter != null) {
+      if (this.#fullEventEmitted && !this.#full) {
+        this.emitter.listenerCount(PoolEvents.fullEnd) > 0 &&
+          this.emitter.emit(PoolEvents.fullEnd, this.info)
+        this.#fullEventEmitted = false
+      }
+      if (!this.#emptyEventEmitted && this.#empty) {
+        this.emitter.listenerCount(PoolEvents.empty) > 0 &&
+          this.emitter.emit(PoolEvents.empty, this.info)
+        this.#emptyEventEmitted = true
+      }
+    }
+  }
 
   /**
    * Creates a new, completely set up dynamic worker node.
@@ -1474,7 +1522,14 @@ export abstract class AbstractPool<
    * Conditions for dynamic worker creation.
    * @returns Whether to create a dynamic worker or not.
    */
-  protected abstract shallCreateDynamicWorker (): boolean
+  protected shallCreateDynamicWorker (): boolean {
+    return (
+      DYNAMIC_POOL_SIZE_CHECK in this &&
+      this.started &&
+      !this.destroying &&
+      ((!this.#full && this.internalBusy()) || this.#empty)
+    )
+  }
 
   /**
    * This method is the message listener registered on each worker.

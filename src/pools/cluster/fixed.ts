@@ -24,16 +24,6 @@ export class FixedClusterPool<
   Response = unknown
 > extends AbstractPool<Worker, Data, Response> {
   /** @inheritDoc */
-  protected get backPressure (): boolean {
-    return this.internalBackPressure()
-  }
-
-  /** @inheritDoc */
-  protected get busy (): boolean {
-    return this.internalBusy()
-  }
-
-  /** @inheritDoc */
   protected get type (): PoolType {
     return PoolTypes.fixed
   }
@@ -57,16 +47,6 @@ export class FixedClusterPool<
     maximumNumberOfWorkers?: number
   ) {
     super(numberOfWorkers, filePath, opts, maximumNumberOfWorkers)
-  }
-
-  /** @inheritDoc */
-  protected checkAndEmitDynamicWorkerCreationEvents (): void {
-    /* noop */
-  }
-
-  /** @inheritDoc */
-  protected checkAndEmitDynamicWorkerDestructionEvents (): void {
-    /* noop */
   }
 
   /** @inheritDoc */
@@ -125,10 +105,5 @@ export class FixedClusterPool<
         this.filePath
       )
     )
-  }
-
-  /** @inheritDoc */
-  protected shallCreateDynamicWorker (): boolean {
-    return false
   }
 }
