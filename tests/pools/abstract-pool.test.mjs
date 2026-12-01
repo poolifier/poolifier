@@ -1548,7 +1548,11 @@ describe('Abstract pool test suite', () => {
           typeof key !== 'symbol' && Reflect.has(target, key),
       })
       const events = []
-      for (const event of [PoolEvents.full, PoolEvents.fullEnd, PoolEvents.empty]) {
+      for (const event of [
+        PoolEvents.full,
+        PoolEvents.fullEnd,
+        PoolEvents.empty,
+      ]) {
         pool.emitter.on(event, ({ workerNodes }) => {
           events.push([event, workerNodes])
         })
