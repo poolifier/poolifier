@@ -1,5 +1,4 @@
-import { PoolEvents, type PoolType, PoolTypes } from '../pool.js'
-import { markDynamicPoolPrototype } from '../utils.js'
+import { type PoolType, PoolTypes } from '../pool.js'
 import { type ClusterPoolOptions, FixedClusterPool } from './fixed.js'
 
 /**
@@ -16,55 +15,14 @@ export class DynamicClusterPool<
   Data = unknown,
   Response = unknown
 > extends FixedClusterPool<Data, Response> {
-  static {
-    markDynamicPoolPrototype(this.prototype)
-  }
-
   /** @inheritDoc */
-  protected override get backPressure (): boolean {
-    return this.full && this.internalBackPressure()
-  }
-
-  /** @inheritDoc */
-  protected override get busy (): boolean {
-    return this.full && this.internalBusy()
+  protected override get supportsDynamicWorkers (): boolean {
+    return true
   }
 
   /** @inheritDoc */
   protected override get type (): PoolType {
     return PoolTypes.dynamic
-  }
-
-  /**
-   * Whether the pool empty event has been emitted or not
-   */
-  private emptyEventEmitted: boolean
-
-  /**
-   * Whether the pool full event has been emitted or not.
-   */
-  private fullEventEmitted: boolean
-
-  /**
-   * Whether the pool is empty or not.
-   * @returns The pool emptiness boolean status.
-   */
-  private get empty (): boolean {
-    return (
-      this.minimumNumberOfWorkers === 0 &&
-      this.workerNodes.length === this.minimumNumberOfWorkers
-    )
-  }
-
-  /**
-   * Whether the pool is full or not.
-   * @returns The pool fullness boolean status.
-   */
-  private get full (): boolean {
-    return (
-      this.workerNodes.length >=
-      (this.maximumNumberOfWorkers ?? this.minimumNumberOfWorkers)
-    )
   }
 
   /**
@@ -81,46 +39,5 @@ export class DynamicClusterPool<
     opts: ClusterPoolOptions = {}
   ) {
     super(min, filePath, opts, max)
-    this.emptyEventEmitted = false
-    this.fullEventEmitted = false
-  }
-
-  /** @inheritDoc */
-  protected override checkAndEmitDynamicWorkerCreationEvents (): void {
-    if (this.emitter != null) {
-      if (!this.fullEventEmitted && this.full) {
-        this.emitter.listenerCount(PoolEvents.full) > 0 &&
-          this.emitter.emit(PoolEvents.full, this.info)
-        this.fullEventEmitted = true
-      }
-      if (this.emptyEventEmitted && !this.empty) {
-        this.emptyEventEmitted = false
-      }
-    }
-  }
-
-  /** @inheritDoc */
-  protected override checkAndEmitDynamicWorkerDestructionEvents (): void {
-    if (this.emitter != null) {
-      if (this.fullEventEmitted && !this.full) {
-        this.emitter.listenerCount(PoolEvents.fullEnd) > 0 &&
-          this.emitter.emit(PoolEvents.fullEnd, this.info)
-        this.fullEventEmitted = false
-      }
-      if (!this.emptyEventEmitted && this.empty) {
-        this.emitter.listenerCount(PoolEvents.empty) > 0 &&
-          this.emitter.emit(PoolEvents.empty, this.info)
-        this.emptyEventEmitted = true
-      }
-    }
-  }
-
-  /** @inheritDoc */
-  protected override shallCreateDynamicWorker (): boolean {
-    return (
-      this.started &&
-      !this.destroying &&
-      ((!this.full && this.internalBusy()) || this.empty)
-    )
   }
 }

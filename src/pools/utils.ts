@@ -528,21 +528,29 @@ export const checkFilePath = (filePath: string | undefined): void => {
   }
 }
 
-/** @internal */
-export const DYNAMIC_POOL_SIZE_CHECK: unique symbol = Symbol(
-  'dynamicPoolSizeCheck'
-)
-
 /**
- * Marks instances inheriting from a dynamic pool prototype for bounds validation.
- * @param prototype - A dynamic pool's prototype.
+ * Checks whether a dynamic pool with no minimum workers is empty.
+ * @param workerCount - The current number of workers.
+ * @param minimumNumberOfWorkers - The minimum number of workers.
+ * @returns Whether the pool is empty.
  * @internal
  */
-export const markDynamicPoolPrototype = (prototype: object): void => {
-  const descriptor = Object.create(null) as PropertyDescriptor
-  descriptor.value = true
-  Object.defineProperty(prototype, DYNAMIC_POOL_SIZE_CHECK, descriptor)
-}
+export const isDynamicPoolEmpty = (
+  workerCount: number,
+  minimumNumberOfWorkers: number
+): boolean => minimumNumberOfWorkers === 0 && workerCount === 0
+
+/**
+ * Checks whether a dynamic pool has reached capacity.
+ * @param workerCount - The current number of workers.
+ * @param maximumNumberOfWorkers - The maximum number of workers.
+ * @returns Whether the pool is full.
+ * @internal
+ */
+export const isDynamicPoolFull = (
+  workerCount: number,
+  maximumNumberOfWorkers: number
+): boolean => workerCount >= maximumNumberOfWorkers
 
 export const checkDynamicPoolSize = (
   min: number,

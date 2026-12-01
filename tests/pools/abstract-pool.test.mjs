@@ -1453,6 +1453,165 @@ describe('Abstract pool test suite', () => {
     await pool.destroy()
   })
 
+  it.each([
+    [
+      'cluster',
+      DynamicClusterPool,
+      FixedClusterPool,
+      './tests/worker-files/cluster/testWorker.mjs',
+    ],
+    [
+      'thread',
+      DynamicThreadPool,
+      FixedThreadPool,
+      './tests/worker-files/thread/testWorker.mjs',
+    ],
+  ])(
+    'emits %s fullEnd before empty without a full listener across restarts',
+    async (_, Pool, FixedPool, workerFile) => {
+      const pool = new Pool(0, 1, workerFile, { startWorkers: false })
+      try {
+        expect(pool).toBeInstanceOf(FixedPool)
+        const events = []
+        pool.emitter.on(PoolEvents.fullEnd, ({ workerNodes }) => {
+          events.push([PoolEvents.fullEnd, workerNodes])
+        })
+        pool.emitter.on(PoolEvents.empty, ({ workerNodes }) => {
+          events.push([PoolEvents.empty, workerNodes])
+        })
+
+        expect(pool.info.ready).toBe(false)
+        pool.start()
+        expect(pool.info.ready).toBe(true)
+        expect(events).toStrictEqual([])
+        await pool.execute()
+        await pool.destroy()
+        expect(events).toStrictEqual([
+          [PoolEvents.fullEnd, 0],
+          [PoolEvents.empty, 0],
+        ])
+        pool.emitter.on(PoolEvents.full, ({ workerNodes }) => {
+          events.push([PoolEvents.full, workerNodes])
+        })
+        pool.start()
+        await pool.execute()
+        await pool.destroy()
+        expect(events.slice(2)).toStrictEqual([
+          [PoolEvents.full, 1],
+          [PoolEvents.fullEnd, 0],
+          [PoolEvents.empty, 0],
+        ])
+      } finally {
+        if (pool.info.started) {
+          await pool.destroy()
+        }
+      }
+    }
+  )
+
+  it.each([
+    [
+      'cluster',
+      DynamicClusterPool,
+      './tests/worker-files/cluster/testWorker.mjs',
+    ],
+    ['thread', DynamicThreadPool, './tests/worker-files/thread/testWorker.mjs'],
+  ])(
+    'short-circuits %s capacity checks during construction below maximum',
+    (_, Pool, workerFile) => {
+      class CustomPool extends Pool {
+        #initialized = true
+
+        internalBackPressure () {
+          return this.#initialized
+        }
+
+        internalBusy () {
+          return this.#initialized
+        }
+
+        isMain () {
+          expect(this.backPressure).toBe(false)
+          expect(this.busy).toBe(false)
+          return super.isMain()
+        }
+      }
+      const pool = new CustomPool(1, 2, workerFile, { startWorkers: false })
+      expect(pool.info.started).toBe(false)
+    }
+  )
+
+  it.each([
+    [
+      'dynamic cluster',
+      PoolTypes.dynamic,
+      DynamicClusterPool,
+      './tests/worker-files/cluster/testMultipleTaskFunctionsWorker.mjs',
+    ],
+    [
+      'dynamic thread',
+      PoolTypes.dynamic,
+      DynamicThreadPool,
+      './tests/worker-files/thread/testMultipleTaskFunctionsWorker.mjs',
+    ],
+    [
+      'fixed cluster',
+      PoolTypes.fixed,
+      FixedClusterPool,
+      './tests/worker-files/cluster/testMultipleTaskFunctionsWorker.mjs',
+    ],
+    [
+      'fixed thread',
+      PoolTypes.fixed,
+      FixedThreadPool,
+      './tests/worker-files/thread/testMultipleTaskFunctionsWorker.mjs',
+    ],
+  ])(
+    'preserves %s back pressure and growth semantics below maximum',
+    async (_, mode, Pool, workerFile) => {
+      class CustomPool extends Pool {
+        get schedulingState () {
+          return {
+            busy: this.busy,
+            canGrow: this.shallCreateDynamicWorker(),
+          }
+        }
+
+        get type () {
+          return PoolTypes.dynamic
+        }
+      }
+      const opts = { enableTasksQueue: true, tasksQueueOptions: { size: 1 } }
+      const pool =
+        mode === PoolTypes.dynamic
+          ? new CustomPool(1, 2, workerFile, opts)
+          : new CustomPool(1, workerFile, opts, 2)
+      try {
+        await waitPoolEvents(pool, PoolEvents.ready, 1)
+        const tasks = Promise.all([
+          pool.execute({ n: 3 }, 'factorial'),
+          pool.execute({ n: 4 }, 'factorial'),
+        ])
+        const saturatedWorkerInfo = pool.info
+        const schedulingState = pool.schedulingState
+        await expect(tasks).resolves.toStrictEqual([6, 24])
+        expect(schedulingState).toStrictEqual({
+          busy: mode === PoolTypes.fixed,
+          canGrow: mode === PoolTypes.dynamic,
+        })
+        expect(saturatedWorkerInfo).toMatchObject({
+          backPressure: mode === PoolTypes.fixed,
+          backPressureWorkerNodes: 1,
+          queuedTasks: 1,
+          workerNodes: 1,
+        })
+      } finally {
+        await pool.destroy()
+      }
+      expect(pool.info).toMatchObject({ backPressure: false, workerNodes: 0 })
+    }
+  )
+
   it("Verify that pool event emitter 'full' and 'fullEnd' events can register a callback", async () => {
     const pool = new DynamicClusterPool(
       Math.floor(numberOfWorkers / 2),
