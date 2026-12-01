@@ -1546,6 +1546,13 @@ describe('Abstract pool test suite', () => {
     'preserves %s back pressure below maximum through a proxy that hides symbols',
     async (_, mode, Pool, workerFile) => {
       class CustomPool extends Pool {
+        get schedulingState () {
+          return {
+            busy: this.busy,
+            canGrow: this.shallCreateDynamicWorker(),
+          }
+        }
+
         get type () {
           return PoolTypes.dynamic
         }
@@ -1596,7 +1603,12 @@ describe('Abstract pool test suite', () => {
           pool.execute({ n: 4 }, 'factorial'),
         ])
         const saturatedWorkerInfo = pool.info
+        const schedulingState = pool.schedulingState
         await expect(tasks).resolves.toStrictEqual([6, 24])
+        expect(schedulingState).toStrictEqual({
+          busy: mode === PoolTypes.fixed,
+          canGrow: mode === PoolTypes.dynamic,
+        })
         expect(saturatedWorkerInfo).toMatchObject({
           backPressure: mode === PoolTypes.fixed,
           backPressureWorkerNodes: 1,

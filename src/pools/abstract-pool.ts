@@ -79,7 +79,7 @@ import {
 import { version } from './version.js'
 import { WorkerNode } from './worker-node.js'
 
-// Only dynamic pools own this key; own-property checks bypass proxy get/has traps.
+// Fixed pools store false; own-property checks bypass proxy get/has traps.
 const dynamicPoolState = Symbol('dynamicPoolState')
 
 interface DynamicPoolState {
@@ -87,9 +87,9 @@ interface DynamicPoolState {
   fullEventEmitted: boolean
 }
 
-const getDynamicPoolState = (pool: object): DynamicPoolState | undefined => {
+const getPoolMode = (pool: object): DynamicPoolState | false | undefined => {
   const descriptor = Object.getOwnPropertyDescriptor(pool, dynamicPoolState)
-  return descriptor?.value as DynamicPoolState | undefined
+  return descriptor?.value as DynamicPoolState | false | undefined
 }
 
 const hasDynamicPoolMarker = (pool: object): boolean => {
@@ -98,6 +98,11 @@ const hasDynamicPoolMarker = (pool: object): boolean => {
     owner = Object.getPrototypeOf(owner) as null | object
   }
   return owner != null || DYNAMIC_POOL_SIZE_CHECK in pool
+}
+
+const isDynamicPool = (pool: object): boolean => {
+  const mode = getPoolMode(pool)
+  return mode == null ? hasDynamicPoolMarker(pool) : mode !== false
 }
 
 const isDynamicPoolEmpty = (
@@ -450,8 +455,7 @@ export abstract class AbstractPool<
    */
   protected get backPressure (): boolean {
     return (
-      ((!Object.hasOwn(this, dynamicPoolState) &&
-        !hasDynamicPoolMarker(this)) ||
+      (!isDynamicPool(this) ||
         isDynamicPoolFull(
           this.workerNodes.length,
           this.minimumNumberOfWorkers,
@@ -467,8 +471,7 @@ export abstract class AbstractPool<
    */
   protected get busy (): boolean {
     return (
-      ((!Object.hasOwn(this, dynamicPoolState) &&
-        !hasDynamicPoolMarker(this)) ||
+      (!isDynamicPool(this) ||
         isDynamicPoolFull(
           this.workerNodes.length,
           this.minimumNumberOfWorkers,
@@ -644,19 +647,21 @@ export abstract class AbstractPool<
     checkFilePath(this.filePath)
     this.#checkMinimumNumberOfWorkers(this.minimumNumberOfWorkers)
     this.checkPoolOptions(this.opts)
+    let mode: DynamicPoolState | false = false
     if (hasDynamicPoolMarker(this)) {
       checkDynamicPoolSize(
         this.minimumNumberOfWorkers,
         this.maximumNumberOfWorkers
       )
-      const descriptor = Object.create(null) as PropertyDescriptor
-      descriptor.configurable = true
-      descriptor.value = {
+      mode = {
         emptyEventEmitted: false,
         fullEventEmitted: false,
-      } satisfies DynamicPoolState
-      Object.defineProperty(this, dynamicPoolState, descriptor)
+      }
     }
+    const descriptor = Object.create(null) as PropertyDescriptor
+    descriptor.configurable = true
+    descriptor.value = mode
+    Object.defineProperty(this, dynamicPoolState, descriptor)
 
     this.chooseWorkerNode = this.chooseWorkerNode.bind(this)
     this.executeTask = this.executeTask.bind(this)
@@ -1193,8 +1198,8 @@ export abstract class AbstractPool<
    */
   protected checkAndEmitDynamicWorkerCreationEvents (): void {
     if (this.emitter == null) return
-    const state = getDynamicPoolState(this)
-    if (state == null) return
+    const state = getPoolMode(this)
+    if (state == null || state === false) return
     if (
       !state.fullEventEmitted &&
       isDynamicPoolFull(
@@ -1220,8 +1225,8 @@ export abstract class AbstractPool<
    */
   protected checkAndEmitDynamicWorkerDestructionEvents (): void {
     if (this.emitter == null) return
-    const state = getDynamicPoolState(this)
-    if (state == null) return
+    const state = getPoolMode(this)
+    if (state == null || state === false) return
     if (
       state.fullEventEmitted &&
       !isDynamicPoolFull(
@@ -1583,7 +1588,7 @@ export abstract class AbstractPool<
    */
   protected shallCreateDynamicWorker (): boolean {
     return (
-      Object.hasOwn(this, dynamicPoolState) &&
+      isDynamicPool(this) &&
       this.started &&
       !this.destroying &&
       ((!isDynamicPoolFull(
