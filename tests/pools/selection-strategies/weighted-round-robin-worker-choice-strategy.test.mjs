@@ -135,6 +135,9 @@ describe('Weighted round robin worker choice strategy test suite', () => {
         expect(strategy.choose(workerNodeKeysSet)).toBe(2)
 
         delete firstWaitTime.aggregate
+        secondWaitTime.aggregate = 1
+        expect(strategy.choose(workerNodeKeysSet)).toBe(2)
+
         secondWaitTime.aggregate = 2
         expect(strategy.choose(workerNodeKeysSet)).toBe(1)
 
