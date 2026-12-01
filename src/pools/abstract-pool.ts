@@ -430,7 +430,9 @@ export abstract class AbstractPool<
    * @returns The pool busyness boolean status.
    */
   protected get busy (): boolean {
-    return (!this[dynamicPoolMode] || this.dynamicPoolFull) && this.internalBusy()
+    return (
+      (!this[dynamicPoolMode] || this.dynamicPoolFull) && this.internalBusy()
+    )
   }
 
   /**
