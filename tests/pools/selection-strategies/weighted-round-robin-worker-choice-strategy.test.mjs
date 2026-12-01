@@ -124,7 +124,7 @@ describe('Weighted round robin worker choice strategy test suite', () => {
       const firstMeasurement = getMeasurement(first.usage)
       const secondWaitTime = second.usage.waitTime
       const firstReady = first.info.ready
-      const workerNodeKeysSet = new Set([2, 1])
+      const workerNodeKeysSet = new Set([1, 2])
 
       try {
         firstMeasurement.aggregate = 2

@@ -128,7 +128,11 @@ export abstract class AbstractWorkerChoiceStrategy<
     const { workerNodes } = this.pool
     let minWorkerNodeKey: number | undefined
     let minScore = Infinity
-    for (let workerNodeKey = 0; workerNodeKey < workerNodes.length; workerNodeKey++) {
+    for (
+      let workerNodeKey = 0;
+      workerNodeKey < workerNodes.length;
+      workerNodeKey++
+    ) {
       if (!this.isWorkerNodeEligible(workerNodeKey, workerNodeKeysSet)) {
         continue
       }
