@@ -1502,22 +1502,40 @@ describe('Abstract pool test suite', () => {
     [
       'cluster',
       DynamicClusterPool,
-      './tests/worker-files/cluster/testWorker.mjs',
+      './tests/worker-files/cluster/testMultipleTaskFunctionsWorker.mjs',
     ],
-    ['thread', DynamicThreadPool, './tests/worker-files/thread/testWorker.mjs'],
+    [
+      'thread',
+      DynamicThreadPool,
+      './tests/worker-files/thread/testMultipleTaskFunctionsWorker.mjs',
+    ],
   ])(
-    'reports %s task queue info through a proxy',
+    'reports %s worker back pressure without pool back pressure below capacity through a proxy',
     async (_, Pool, workerFile) => {
       const pool = new Proxy(
-        new Pool(0, 1, workerFile, { enableTasksQueue: true }),
-        {}
+        new Pool(1, 2, workerFile, {
+          enableTasksQueue: true,
+          tasksQueueOptions: { size: 1 },
+        }),
+        {
+          has: (target, key) =>
+            typeof key === 'symbol'
+              ? Object.hasOwn(target, key)
+              : Reflect.has(target, key),
+        }
       )
       try {
-        expect(pool.info).toMatchObject({ backPressure: false, workerNodes: 0 })
-        await pool.execute()
-        expect(pool.info).toMatchObject({
+        await waitPoolEvents(pool, PoolEvents.ready, 1)
+        const tasks = Promise.all([
+          pool.execute({ n: 3 }, 'factorial'),
+          pool.execute({ n: 4 }, 'factorial'),
+        ])
+        const saturatedWorkerInfo = pool.info
+        await expect(tasks).resolves.toStrictEqual([6, 24])
+        expect(saturatedWorkerInfo).toMatchObject({
           backPressure: false,
-          executedTasks: 1,
+          backPressureWorkerNodes: 1,
+          queuedTasks: 1,
           workerNodes: 1,
         })
       } finally {
