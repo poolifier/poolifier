@@ -15,7 +15,7 @@ import type {
   Task,
   TaskFunctionProperties,
 } from '../utility-types.js'
-import type { TasksQueueOptions } from './pool.js'
+import type { DynamicPoolState, TasksQueueOptions } from './pool.js'
 import type { WorkerChoiceStrategiesContext } from './selection-strategies/worker-choice-strategies-context.js'
 
 import {
@@ -560,6 +560,44 @@ export const isDynamicPool = (constructor: object, pool: object): boolean => {
     candidate = Object.getPrototypeOf(candidate) as null | object
   }
   return dynamicPoolMarker in pool
+}
+
+const dynamicPoolStates = new WeakMap<object | symbol, DynamicPoolState>()
+
+/**
+ * Initializes capacity tracking for a dynamic pool.
+ * @param pool - The initialized pool instance.
+ * @internal
+ */
+export const initDynamicPoolState = (pool: object): void => {
+  const state: DynamicPoolState = {
+    emptyEventEmitted: false,
+    fullEventEmitted: false,
+  }
+  const key = Symbol('dynamicPoolState')
+  const descriptor = Object.create(null) as PropertyDescriptor
+  descriptor.configurable = true
+  Object.defineProperty(pool, key, descriptor)
+  dynamicPoolStates.set(pool, state)
+  dynamicPoolStates.set(key, state)
+}
+
+/**
+ * Gets capacity state for the pool or a proxy forwarding its own keys.
+ * @param pool - The pool receiver.
+ * @returns The state of a dynamic pool, if present.
+ * @internal
+ */
+export const getDynamicPoolState = (
+  pool: object
+): DynamicPoolState | undefined => {
+  const state = dynamicPoolStates.get(pool)
+  if (state != null) return state
+  for (const key of Object.getOwnPropertySymbols(pool)) {
+    const proxyState = dynamicPoolStates.get(key)
+    if (proxyState != null) return proxyState
+  }
+  return undefined
 }
 
 /**

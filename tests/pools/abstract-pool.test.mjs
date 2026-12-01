@@ -1475,6 +1475,8 @@ describe('Abstract pool test suite', () => {
         dynamicPoolEmptyEventEmitted = true
         dynamicPoolFull = true
         dynamicPoolFullEventEmitted = true
+
+        workerTaskFunctionBootstraps = new Map()
       }
       const pool = new CustomPool(0, 1, workerFile, { startWorkers: false })
       try {
