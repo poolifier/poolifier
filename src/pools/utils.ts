@@ -528,21 +528,32 @@ export const checkFilePath = (filePath: string | undefined): void => {
   }
 }
 
-/** @internal */
-export const DYNAMIC_POOL_SIZE_CHECK: unique symbol = Symbol(
-  'dynamicPoolSizeCheck'
-)
+const dynamicPoolMarker = Symbol('dynamicPool')
 
 /**
- * Marks instances inheriting from a dynamic pool prototype for bounds validation and lifecycle behavior.
- * @param prototype - A dynamic pool's prototype.
+ * Marks a dynamic pool constructor and its prototype.
+ * @param constructor - The dynamic pool constructor.
+ * @param constructor.prototype - The prototype used by reflective wrappers.
  * @internal
  */
-export const markDynamicPoolPrototype = (prototype: object): void => {
+export const markDynamicPoolConstructor = (constructor: {
+  prototype: object
+}): void => {
   const descriptor = Object.create(null) as PropertyDescriptor
   descriptor.value = true
-  Object.defineProperty(prototype, DYNAMIC_POOL_SIZE_CHECK, descriptor)
+  Object.defineProperty(constructor, dynamicPoolMarker, descriptor)
+  Object.defineProperty(constructor.prototype, dynamicPoolMarker, descriptor)
 }
+
+/**
+ * Checks the constructor first; reflective wrappers may only inherit the prototype.
+ * @param constructor - The pool constructor.
+ * @param pool - The pool instance.
+ * @returns Whether the pool is dynamic.
+ * @internal
+ */
+export const isDynamicPool = (constructor: object, pool: object): boolean =>
+  dynamicPoolMarker in constructor || dynamicPoolMarker in pool
 
 export const checkDynamicPoolSize = (
   min: number,

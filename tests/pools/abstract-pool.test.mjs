@@ -1525,7 +1525,7 @@ describe('Abstract pool test suite', () => {
     ],
     ['thread', DynamicThreadPool, './tests/worker-files/thread/testWorker.mjs'],
   ])(
-    'emits %s growth and teardown events through a proxy',
+    'emits %s growth and teardown events through instance and prototype proxies',
     async (_, Pool, workerFile) => {
       class CustomPool extends Pool {
         growIfNeeded () {
@@ -1534,6 +1534,14 @@ describe('Abstract pool test suite', () => {
           }
         }
       }
+      Object.setPrototypeOf(
+        CustomPool.prototype,
+        new Proxy(Object.create(Pool.prototype), {
+          getPrototypeOf: () => null,
+          has: (target, key) =>
+            typeof key !== 'symbol' && Reflect.has(target, key),
+        })
+      )
       const pool = new Proxy(new CustomPool(0, 1, workerFile), {
         get: (target, key, receiver) =>
           typeof key === 'symbol'
@@ -1598,7 +1606,7 @@ describe('Abstract pool test suite', () => {
       './tests/worker-files/thread/testMultipleTaskFunctionsWorker.mjs',
     ],
   ])(
-    'preserves %s back pressure below maximum through a proxy that hides symbols',
+    'preserves %s back pressure below maximum through a proxy that wraps worker nodes',
     async (_, mode, Pool, workerFile) => {
       class CustomPool extends Pool {
         get schedulingState () {
@@ -1639,18 +1647,22 @@ describe('Abstract pool test suite', () => {
         CustomPool.prototype,
         new Proxy(Pool.prototype, hideSymbols)
       )
-      const pool = new Proxy(
+      const target =
         mode === PoolTypes.dynamic
           ? new CustomPool(1, 2, workerFile, opts)
-          : new CustomPool(1, workerFile, opts, 2),
-        {
-          ...hideSymbols,
-          getOwnPropertyDescriptor: (target, key) =>
-            typeof key === 'symbol'
-              ? undefined
-              : Reflect.getOwnPropertyDescriptor(target, key),
-        }
-      )
+          : new CustomPool(1, workerFile, opts, 2)
+      const workerNodes = new Proxy(target.workerNodes, {})
+      const pool = new Proxy(target, {
+        ...hideSymbols,
+        get: (target, key, receiver) =>
+          key === 'workerNodes'
+            ? workerNodes
+            : hideSymbols.get(target, key, receiver),
+        getOwnPropertyDescriptor: (target, key) =>
+          typeof key === 'symbol'
+            ? undefined
+            : Reflect.getOwnPropertyDescriptor(target, key),
+      })
       try {
         await waitPoolEvents(pool, PoolEvents.ready, 1)
         const tasks = Promise.all([

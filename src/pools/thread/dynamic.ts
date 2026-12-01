@@ -1,5 +1,5 @@
 import { type PoolType, PoolTypes } from '../pool.js'
-import { markDynamicPoolPrototype } from '../utils.js'
+import { markDynamicPoolConstructor } from '../utils.js'
 import { FixedThreadPool, type ThreadPoolOptions } from './fixed.js'
 
 /**
@@ -17,7 +17,7 @@ export class DynamicThreadPool<
   Response = unknown
 > extends FixedThreadPool<Data, Response> {
   static {
-    markDynamicPoolPrototype(this.prototype)
+    markDynamicPoolConstructor(this)
   }
 
   /** @inheritDoc */

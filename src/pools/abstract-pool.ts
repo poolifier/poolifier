@@ -64,9 +64,9 @@ import {
   checkValidTasksQueueOptions,
   checkValidWorkerChoiceStrategy,
   checkValidWorkerNodeKeys,
-  DYNAMIC_POOL_SIZE_CHECK,
   getDefaultTasksQueueOptions,
   getRedistributionTaskFunctionsProperties,
+  isDynamicPool,
   normalizeMapExecuteAbortSignals,
   selectRedistributionDestinationWorkerNodeKey,
   selectStealSourceWorkerNode,
@@ -84,35 +84,19 @@ interface DynamicPoolState {
   fullEventEmitted: boolean
 }
 
-// Forwarding proxies share the underlying pool's worker array.
-const dynamicPoolStates = new WeakMap<readonly unknown[], DynamicPoolState>()
-
-const getDynamicPoolState = (
-  pool: { readonly workerNodes: readonly unknown[] },
-  maximumNumberOfWorkers: number | undefined
-): DynamicPoolState | undefined =>
-  maximumNumberOfWorkers == null
-    ? undefined
-    : dynamicPoolStates.get(pool.workerNodes)
-
-const hasDynamicPoolMarker = (pool: object): boolean => {
-  let owner: null | object = pool
-  while (owner != null && !Object.hasOwn(owner, DYNAMIC_POOL_SIZE_CHECK)) {
-    owner = Object.getPrototypeOf(owner) as null | object
-  }
-  return owner != null || DYNAMIC_POOL_SIZE_CHECK in pool
-}
+// The instance selector identifies the pool even when a proxy wraps workerNodes.
+const dynamicPoolStates = new WeakMap<
+  (name?: string) => number | undefined,
+  DynamicPoolState
+>()
 
 const isDynamicPoolEmpty = (
   workerCount: number,
   minimumNumberOfWorkers: number
 ): boolean => minimumNumberOfWorkers === 0 && workerCount === 0
 
-const isDynamicPoolFull = (
-  workerCount: number,
-  minimumNumberOfWorkers: number,
-  maximumNumberOfWorkers: number | undefined
-): boolean => workerCount >= (maximumNumberOfWorkers ?? minimumNumberOfWorkers)
+const isDynamicPoolFull = (workerCount: number, maximum: number): boolean =>
+  workerCount >= maximum
 
 /**
  * Base class that implements some shared logic for all poolifier pools.
@@ -453,10 +437,10 @@ export abstract class AbstractPool<
    */
   protected get backPressure (): boolean {
     return (
-      (getDynamicPoolState(this, this.maximumNumberOfWorkers) == null ||
+      (this.maximumNumberOfWorkers == null ||
+        !dynamicPoolStates.has(this.chooseWorkerNode) ||
         isDynamicPoolFull(
           this.workerNodes.length,
-          this.minimumNumberOfWorkers,
           this.maximumNumberOfWorkers
         )) &&
       this.internalBackPressure()
@@ -469,10 +453,10 @@ export abstract class AbstractPool<
    */
   protected get busy (): boolean {
     return (
-      (getDynamicPoolState(this, this.maximumNumberOfWorkers) == null ||
+      (this.maximumNumberOfWorkers == null ||
+        !dynamicPoolStates.has(this.chooseWorkerNode) ||
         isDynamicPoolFull(
           this.workerNodes.length,
-          this.minimumNumberOfWorkers,
           this.maximumNumberOfWorkers
         )) &&
       this.internalBusy()
@@ -645,18 +629,17 @@ export abstract class AbstractPool<
     checkFilePath(this.filePath)
     this.#checkMinimumNumberOfWorkers(this.minimumNumberOfWorkers)
     this.checkPoolOptions(this.opts)
-    if (hasDynamicPoolMarker(this)) {
+    if (isDynamicPool(new.target, this)) {
       checkDynamicPoolSize(
         this.minimumNumberOfWorkers,
         this.maximumNumberOfWorkers
       )
-      dynamicPoolStates.set(this.workerNodes, {
+      dynamicPoolStates.set(this.chooseWorkerNode, {
         emptyEventEmitted: false,
         fullEventEmitted: false,
       })
     }
 
-    this.chooseWorkerNode = this.chooseWorkerNode.bind(this)
     this.executeTask = this.executeTask.bind(this)
     this.enqueueTask = this.enqueueTask.bind(this)
 
@@ -1190,16 +1173,12 @@ export abstract class AbstractPool<
    * Emits dynamic worker creation events.
    */
   protected checkAndEmitDynamicWorkerCreationEvents (): void {
-    if (this.emitter == null) return
-    const state = getDynamicPoolState(this, this.maximumNumberOfWorkers)
+    if (this.emitter == null || this.maximumNumberOfWorkers == null) return
+    const state = dynamicPoolStates.get(this.chooseWorkerNode)
     if (state == null) return
     if (
       !state.fullEventEmitted &&
-      isDynamicPoolFull(
-        this.workerNodes.length,
-        this.minimumNumberOfWorkers,
-        this.maximumNumberOfWorkers
-      )
+      isDynamicPoolFull(this.workerNodes.length, this.maximumNumberOfWorkers)
     ) {
       this.emitter.listenerCount(PoolEvents.full) > 0 &&
         this.emitter.emit(PoolEvents.full, this.info)
@@ -1217,16 +1196,12 @@ export abstract class AbstractPool<
    * Emits dynamic worker destruction events.
    */
   protected checkAndEmitDynamicWorkerDestructionEvents (): void {
-    if (this.emitter == null) return
-    const state = getDynamicPoolState(this, this.maximumNumberOfWorkers)
+    if (this.emitter == null || this.maximumNumberOfWorkers == null) return
+    const state = dynamicPoolStates.get(this.chooseWorkerNode)
     if (state == null) return
     if (
       state.fullEventEmitted &&
-      !isDynamicPoolFull(
-        this.workerNodes.length,
-        this.minimumNumberOfWorkers,
-        this.maximumNumberOfWorkers
-      )
+      !isDynamicPoolFull(this.workerNodes.length, this.maximumNumberOfWorkers)
     ) {
       this.emitter.listenerCount(PoolEvents.fullEnd) > 0 &&
         this.emitter.emit(PoolEvents.fullEnd, this.info)
@@ -1581,12 +1556,12 @@ export abstract class AbstractPool<
    */
   protected shallCreateDynamicWorker (): boolean {
     return (
-      getDynamicPoolState(this, this.maximumNumberOfWorkers) != null &&
+      this.maximumNumberOfWorkers != null &&
+      dynamicPoolStates.has(this.chooseWorkerNode) &&
       this.started &&
       !this.destroying &&
       ((!isDynamicPoolFull(
         this.workerNodes.length,
-        this.minimumNumberOfWorkers,
         this.maximumNumberOfWorkers
       ) &&
         this.internalBusy()) ||
@@ -2094,7 +2069,7 @@ export abstract class AbstractPool<
    * @param name - The task function name.
    * @returns The chosen worker node key, or `undefined` while runtime task functions bootstrap.
    */
-  private chooseWorkerNode (name?: string): number | undefined {
+  private readonly chooseWorkerNode = (name?: string): number | undefined => {
     const workerNodeKeys = this.getTaskFunctionWorkerNodeKeys(name)
     if (workerNodeKeys != null) {
       const maxPoolSize =
