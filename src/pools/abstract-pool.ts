@@ -42,6 +42,7 @@ import {
 } from '../utils.js'
 import { KillBehaviors } from '../worker/worker-options.js'
 import {
+  type DynamicPoolState,
   type IPool,
   PoolEvents,
   type PoolInfo,
@@ -67,6 +68,8 @@ import {
   getDefaultTasksQueueOptions,
   getRedistributionTaskFunctionsProperties,
   isDynamicPool,
+  isDynamicPoolEmpty,
+  isDynamicPoolFull,
   normalizeMapExecuteAbortSignals,
   selectRedistributionDestinationWorkerNodeKey,
   selectStealSourceWorkerNode,
@@ -78,19 +81,6 @@ import {
 } from './utils.js'
 import { version } from './version.js'
 import { WorkerNode } from './worker-node.js'
-
-interface DynamicPoolState {
-  emptyEventEmitted: boolean
-  fullEventEmitted: boolean
-}
-
-const isDynamicPoolEmpty = (
-  workerCount: number,
-  minimumNumberOfWorkers: number
-): boolean => minimumNumberOfWorkers === 0 && workerCount === 0
-
-const isDynamicPoolFull = (workerCount: number, maximum: number): boolean =>
-  workerCount >= maximum
 
 /**
  * Base class that implements some shared logic for all poolifier pools.

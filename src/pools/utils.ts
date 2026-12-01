@@ -562,6 +562,30 @@ export const isDynamicPool = (constructor: object, pool: object): boolean => {
   return dynamicPoolMarker in pool
 }
 
+/**
+ * Checks whether a dynamic pool with no minimum workers is empty.
+ * @param workerCount - The current number of workers.
+ * @param minimumNumberOfWorkers - The minimum number of workers.
+ * @returns Whether the pool is empty.
+ * @internal
+ */
+export const isDynamicPoolEmpty = (
+  workerCount: number,
+  minimumNumberOfWorkers: number
+): boolean => minimumNumberOfWorkers === 0 && workerCount === 0
+
+/**
+ * Checks whether a dynamic pool has reached capacity.
+ * @param workerCount - The current number of workers.
+ * @param maximumNumberOfWorkers - The maximum number of workers.
+ * @returns Whether the pool is full.
+ * @internal
+ */
+export const isDynamicPoolFull = (
+  workerCount: number,
+  maximumNumberOfWorkers: number
+): boolean => workerCount >= maximumNumberOfWorkers
+
 export const checkDynamicPoolSize = (
   min: number,
   max: number | undefined
