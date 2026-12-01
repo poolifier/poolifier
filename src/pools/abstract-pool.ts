@@ -82,6 +82,10 @@ import {
 import { version } from './version.js'
 import { WorkerNode } from './worker-node.js'
 
+// The private bootstrap registry has per-pool identity and is not exposed
+// through the public worker array or replaceable selector.
+const dynamicPoolStates = new WeakMap<object, DynamicPoolState>()
+
 /**
  * Base class that implements some shared logic for all poolifier pools.
  * @template Worker - Type of worker which manages this pool.
@@ -422,7 +426,7 @@ export abstract class AbstractPool<
   protected get backPressure (): boolean {
     return (
       (this.maximumNumberOfWorkers == null ||
-        this.dynamicLifecycleState == null ||
+        !dynamicPoolStates.has(this.workerTaskFunctionBootstraps) ||
         isDynamicPoolFull(
           this.workerNodes.length,
           this.maximumNumberOfWorkers
@@ -438,7 +442,7 @@ export abstract class AbstractPool<
   protected get busy (): boolean {
     return (
       (this.maximumNumberOfWorkers == null ||
-        this.dynamicLifecycleState == null ||
+        !dynamicPoolStates.has(this.workerTaskFunctionBootstraps) ||
         isDynamicPoolFull(
           this.workerNodes.length,
           this.maximumNumberOfWorkers
@@ -473,8 +477,6 @@ export abstract class AbstractPool<
    * The last explicit default acknowledged by an operation's worker cohort.
    */
   private defaultTaskFunctionName?: string
-
-  private readonly dynamicLifecycleState?: DynamicPoolState
 
   /**
    * Failed bootstraps retain native readiness outside active waits.
@@ -620,10 +622,10 @@ export abstract class AbstractPool<
         this.minimumNumberOfWorkers,
         this.maximumNumberOfWorkers
       )
-      this.dynamicLifecycleState = {
+      dynamicPoolStates.set(this.workerTaskFunctionBootstraps, {
         emptyEventEmitted: false,
         fullEventEmitted: false,
-      }
+      })
     }
 
     this.chooseWorkerNode = this.chooseWorkerNode.bind(this)
@@ -1161,7 +1163,7 @@ export abstract class AbstractPool<
    */
   protected checkAndEmitDynamicWorkerCreationEvents (): void {
     if (this.emitter == null || this.maximumNumberOfWorkers == null) return
-    const state = this.dynamicLifecycleState
+    const state = dynamicPoolStates.get(this.workerTaskFunctionBootstraps)
     if (state == null) return
     if (
       !state.fullEventEmitted &&
@@ -1184,7 +1186,7 @@ export abstract class AbstractPool<
    */
   protected checkAndEmitDynamicWorkerDestructionEvents (): void {
     if (this.emitter == null || this.maximumNumberOfWorkers == null) return
-    const state = this.dynamicLifecycleState
+    const state = dynamicPoolStates.get(this.workerTaskFunctionBootstraps)
     if (state == null) return
     if (
       state.fullEventEmitted &&
@@ -1544,7 +1546,7 @@ export abstract class AbstractPool<
   protected shallCreateDynamicWorker (): boolean {
     return (
       this.maximumNumberOfWorkers != null &&
-      this.dynamicLifecycleState != null &&
+      dynamicPoolStates.has(this.workerTaskFunctionBootstraps) &&
       this.started &&
       !this.destroying &&
       ((!isDynamicPoolFull(

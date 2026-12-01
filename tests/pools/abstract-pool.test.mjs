@@ -1470,6 +1470,7 @@ describe('Abstract pool test suite', () => {
     'emits %s fullEnd before empty without a full listener despite subclass members',
     async (_, Pool, FixedPool, workerFile) => {
       class CustomPool extends Pool {
+        dynamicLifecycleState = undefined
         dynamicPoolEmpty = false
         dynamicPoolEmptyEventEmitted = true
         dynamicPoolFull = true

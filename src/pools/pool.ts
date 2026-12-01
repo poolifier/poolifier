@@ -39,7 +39,7 @@ export const PoolTypes: Readonly<{
 } as const)
 
 /**
- * Tracks which dynamic capacity events have already been emitted.
+ * Tracks which dynamic capacity transitions have been handled.
  * @internal
  */
 export interface DynamicPoolState {
