@@ -1498,6 +1498,35 @@ describe('Abstract pool test suite', () => {
     }
   )
 
+  it.each([
+    [
+      'cluster',
+      DynamicClusterPool,
+      './tests/worker-files/cluster/testWorker.mjs',
+    ],
+    ['thread', DynamicThreadPool, './tests/worker-files/thread/testWorker.mjs'],
+  ])(
+    'reports %s task queue info through a proxy',
+    async (_, Pool, workerFile) => {
+      const pool = new Proxy(
+        new Pool(0, 1, workerFile, { enableTasksQueue: true }),
+        {}
+      )
+      try {
+        expect(pool.info).toMatchObject({ backPressure: false, workerNodes: 0 })
+        await pool.execute()
+        expect(pool.info).toMatchObject({
+          backPressure: false,
+          executedTasks: 1,
+          workerNodes: 1,
+        })
+      } finally {
+        await pool.destroy()
+      }
+      expect(pool.info).toMatchObject({ backPressure: false, workerNodes: 0 })
+    }
+  )
+
   it("Verify that pool event emitter 'full' and 'fullEnd' events can register a callback", async () => {
     const pool = new DynamicClusterPool(
       Math.floor(numberOfWorkers / 2),

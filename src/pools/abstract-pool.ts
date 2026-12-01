@@ -418,7 +418,7 @@ export abstract class AbstractPool<
    */
   protected get backPressure (): boolean {
     return (
-      (!(DYNAMIC_POOL_SIZE_CHECK in this) || this.#full) &&
+      (!(DYNAMIC_POOL_SIZE_CHECK in this) || this.dynamicPoolFull) &&
       this.internalBackPressure()
     )
   }
@@ -429,7 +429,8 @@ export abstract class AbstractPool<
    */
   protected get busy (): boolean {
     return (
-      (!(DYNAMIC_POOL_SIZE_CHECK in this) || this.#full) && this.internalBusy()
+      (!(DYNAMIC_POOL_SIZE_CHECK in this) || this.dynamicPoolFull) &&
+      this.internalBusy()
     )
   }
 
@@ -445,10 +446,6 @@ export abstract class AbstractPool<
    */
   protected abstract get worker (): WorkerType
 
-  #emptyEventEmitted = false
-
-  #fullEventEmitted = false
-
   /**
    * Whether the pool back pressure event has been emitted or not.
    */
@@ -463,6 +460,10 @@ export abstract class AbstractPool<
    * The last explicit default acknowledged by an operation's worker cohort.
    */
   private defaultTaskFunctionName?: string
+
+  private dynamicPoolEmptyEventEmitted = false
+
+  private dynamicPoolFullEventEmitted = false
 
   /**
    * Failed bootstraps retain native readiness outside active waits.
@@ -535,11 +536,11 @@ export abstract class AbstractPool<
     Set<() => void>
   >()
 
-  get #empty (): boolean {
+  private get dynamicPoolEmpty (): boolean {
     return this.minimumNumberOfWorkers === 0 && this.workerNodes.length === 0
   }
 
-  get #full (): boolean {
+  private get dynamicPoolFull (): boolean {
     return (
       this.workerNodes.length >=
       (this.maximumNumberOfWorkers ?? this.minimumNumberOfWorkers)
@@ -1156,13 +1157,13 @@ export abstract class AbstractPool<
    */
   protected checkAndEmitDynamicWorkerCreationEvents (): void {
     if (DYNAMIC_POOL_SIZE_CHECK in this && this.emitter != null) {
-      if (!this.#fullEventEmitted && this.#full) {
+      if (!this.dynamicPoolFullEventEmitted && this.dynamicPoolFull) {
         this.emitter.listenerCount(PoolEvents.full) > 0 &&
           this.emitter.emit(PoolEvents.full, this.info)
-        this.#fullEventEmitted = true
+        this.dynamicPoolFullEventEmitted = true
       }
-      if (this.#emptyEventEmitted && !this.#empty) {
-        this.#emptyEventEmitted = false
+      if (this.dynamicPoolEmptyEventEmitted && !this.dynamicPoolEmpty) {
+        this.dynamicPoolEmptyEventEmitted = false
       }
     }
   }
@@ -1172,15 +1173,15 @@ export abstract class AbstractPool<
    */
   protected checkAndEmitDynamicWorkerDestructionEvents (): void {
     if (DYNAMIC_POOL_SIZE_CHECK in this && this.emitter != null) {
-      if (this.#fullEventEmitted && !this.#full) {
+      if (this.dynamicPoolFullEventEmitted && !this.dynamicPoolFull) {
         this.emitter.listenerCount(PoolEvents.fullEnd) > 0 &&
           this.emitter.emit(PoolEvents.fullEnd, this.info)
-        this.#fullEventEmitted = false
+        this.dynamicPoolFullEventEmitted = false
       }
-      if (!this.#emptyEventEmitted && this.#empty) {
+      if (!this.dynamicPoolEmptyEventEmitted && this.dynamicPoolEmpty) {
         this.emitter.listenerCount(PoolEvents.empty) > 0 &&
           this.emitter.emit(PoolEvents.empty, this.info)
-        this.#emptyEventEmitted = true
+        this.dynamicPoolEmptyEventEmitted = true
       }
     }
   }
@@ -1527,7 +1528,7 @@ export abstract class AbstractPool<
       DYNAMIC_POOL_SIZE_CHECK in this &&
       this.started &&
       !this.destroying &&
-      ((!this.#full && this.internalBusy()) || this.#empty)
+      ((!this.dynamicPoolFull && this.internalBusy()) || this.dynamicPoolEmpty)
     )
   }
 
