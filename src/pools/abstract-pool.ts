@@ -1338,38 +1338,14 @@ export abstract class AbstractPool<
           this.taskDequeuingEventsDeferred = true
         }
         this.removeWorkerNode(workerNode)
-        try {
-          if (
-            this.started &&
-            !this.startingMinimumNumberOfWorkers &&
-            !this.destroying
-          ) {
-            this.startMinimumNumberOfWorkers(true)
-          }
-        } finally {
-          try {
-            if (settlingTasks) {
-              this.redistributeQueuedTasks(workerNode)
-            }
-          } finally {
-            if (settlingTasks) {
-              workerNode.clearTasksQueue()
-            }
-            if (settlingTasks) {
-              this.taskDequeuingEventsDeferred = taskDequeuingEventsDeferred
-              this.checkAndEmitTaskDequeuingEvents()
-            }
-            if (taskResponses != null) {
-              for (const message of taskResponses) {
-                this.handleTaskExecutionResponse(message)
-              }
-            }
-            if (workerNodeTasks != null) {
-              this.rejectWorkerNodeTasks(workerNodeTasks, workerError)
-            }
-            this.checkAndEmitTaskExecutionFinishedEvents()
-          }
-        }
+        this.settleWorkerNodeOnExit(
+          workerNode,
+          workerError,
+          taskResponses,
+          settlingTasks,
+          workerNodeTasks,
+          taskDequeuingEventsDeferred
+        )
       } finally {
         this.taskDequeuingEventsDeferred = taskDequeuingEventsDeferred
         exitHandler?.call(workerNode.worker, exitCode)
@@ -3513,6 +3489,46 @@ export abstract class AbstractPool<
       this.workerNodes[workerNodeKey].on('idle', this.handleWorkerNodeIdleEvent)
     }
     this.scheduleTaskStealing()
+  }
+
+  private settleWorkerNodeOnExit (
+    workerNode: IWorkerNode<Worker, Data>,
+    workerError: Error | undefined,
+    taskResponses: MessageValue<Response>[] | undefined,
+    settlingTasks: boolean,
+    workerNodeTasks: Map<UUID, PromiseResponseWrapper<Response>> | undefined,
+    taskDequeuingEventsDeferred: boolean
+  ): void {
+    try {
+      if (
+        this.started &&
+        !this.startingMinimumNumberOfWorkers &&
+        !this.destroying
+      ) {
+        this.startMinimumNumberOfWorkers(true)
+      }
+    } finally {
+      try {
+        if (settlingTasks) {
+          this.redistributeQueuedTasks(workerNode)
+        }
+      } finally {
+        if (settlingTasks) {
+          workerNode.clearTasksQueue()
+          this.taskDequeuingEventsDeferred = taskDequeuingEventsDeferred
+          this.checkAndEmitTaskDequeuingEvents()
+        }
+        if (taskResponses != null) {
+          for (const message of taskResponses) {
+            this.handleTaskExecutionResponse(message)
+          }
+        }
+        if (workerNodeTasks != null) {
+          this.rejectWorkerNodeTasks(workerNodeTasks, workerError)
+        }
+        this.checkAndEmitTaskExecutionFinishedEvents()
+      }
+    }
   }
 
   private shallExecuteTask (workerNodeKey: number): boolean {
