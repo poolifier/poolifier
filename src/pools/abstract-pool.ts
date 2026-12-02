@@ -2351,10 +2351,7 @@ export abstract class AbstractPool<
           ? (taskFunctionsProperties[1]?.name ?? this.defaultTaskFunctionName)
           : (this.defaultTaskFunctionName ?? taskFunctionsProperties[1]?.name)
     }
-    // Keep the affinity lookup free of iterator allocation.
-    // eslint-disable-next-line @typescript-eslint/prefer-for-of
-    for (let i = 0; i < taskFunctionsProperties.length; i++) {
-      const taskFunctionProperties = taskFunctionsProperties[i]
+    for (const taskFunctionProperties of taskFunctionsProperties) {
       if (taskFunctionProperties.name === name) {
         return taskFunctionProperties.workerNodeKeys
       }
