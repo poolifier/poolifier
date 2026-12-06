@@ -103,7 +103,7 @@
     "lib"
   ],
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@cspell/eslint-plugin": "10.7.0",
