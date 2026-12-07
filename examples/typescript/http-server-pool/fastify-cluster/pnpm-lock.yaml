@@ -189,8 +189,8 @@ importers:
         specifier: ^5.12.8
         version: 5.12.8
       poolifier:
-        specifier: ^6.1.1
-        version: 6.1.1
+        specifier: ^6.1.2
+        version: 6.1.2
     devDependencies:
       '@rollup/plugin-typescript':
         specifier: 12.3.1
@@ -781,8 +781,8 @@ packages:
     resolution: {integrity: sha512-bk1ZMTwG/Vymx+zPoa28MhNzucFvXJWp3csrSuxuHPSMeUettaCoQ5Jvg07mtC4JGNpcfTwz41oVCnNgBK9+vA==}
     hasBin: true
 
-  poolifier@6.1.1:
-    resolution: {integrity: sha512-Sm+e+aGHQfHJWNsB8fBI6DXYbezrRxv1bBs5GlGJ5iCLttM4x4lOHTbNGvscIz6oc72yVWi/IgNoMYr2JYuzow==}
+  poolifier@6.1.2:
+    resolution: {integrity: sha512-DCJC/gJKj7ylEHaXxxzZthfKale9pVToRmUhMw1JqkYKfxDxznJk4jGeuG3BUWvSs+G0iL+yExgw8wYNkOvH/g==}
     engines: {node: ^22.18.0 || >=24.3.0, pnpm: '>=9.0.0'}
 
   presentable-error@0.0.1:
@@ -1450,7 +1450,7 @@ snapshots:
       sonic-boom: 4.2.1
       thread-stream: 4.2.1
 
-  poolifier@6.1.1: {}
+  poolifier@6.1.2: {}
 
   presentable-error@0.0.1: {}
 
