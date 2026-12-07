@@ -189,8 +189,8 @@ importers:
         specifier: ^10.6.3
         version: 10.6.3
       poolifier:
-        specifier: ^6.1.1
-        version: 6.1.1
+        specifier: ^6.1.2
+        version: 6.1.2
     devDependencies:
       '@types/node':
         specifier: 24.19.4
@@ -214,8 +214,8 @@ packages:
     resolution: {integrity: sha512-Dv3Q5hYfKOhVzrs6NeJDJm29wurE9pgoVLu7u/o7yvyRQxh1TFTVMPmBtgAZA7SS3SP2nC3RcwMf7vgxlyc21g==}
     engines: {node: '>=20.0.0'}
 
-  poolifier@6.1.1:
-    resolution: {integrity: sha512-Sm+e+aGHQfHJWNsB8fBI6DXYbezrRxv1bBs5GlGJ5iCLttM4x4lOHTbNGvscIz6oc72yVWi/IgNoMYr2JYuzow==}
+  poolifier@6.1.2:
+    resolution: {integrity: sha512-DCJC/gJKj7ylEHaXxxzZthfKale9pVToRmUhMw1JqkYKfxDxznJk4jGeuG3BUWvSs+G0iL+yExgw8wYNkOvH/g==}
     engines: {node: ^22.18.0 || >=24.3.0, pnpm: '>=9.0.0'}
 
   typescript@6.0.3:
@@ -238,7 +238,7 @@ snapshots:
 
   nodemailer@10.6.3: {}
 
-  poolifier@6.1.1: {}
+  poolifier@6.1.2: {}
 
   typescript@6.0.3: {}
 

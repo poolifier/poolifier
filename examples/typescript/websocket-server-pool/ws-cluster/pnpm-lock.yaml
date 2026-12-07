@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       poolifier:
-        specifier: ^6.1.1
-        version: 6.1.1
+        specifier: ^6.1.2
+        version: 6.1.2
       ws:
         specifier: ^8.23.1
         version: 8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)
@@ -522,8 +522,8 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
-  poolifier@6.1.1:
-    resolution: {integrity: sha512-Sm+e+aGHQfHJWNsB8fBI6DXYbezrRxv1bBs5GlGJ5iCLttM4x4lOHTbNGvscIz6oc72yVWi/IgNoMYr2JYuzow==}
+  poolifier@6.1.2:
+    resolution: {integrity: sha512-DCJC/gJKj7ylEHaXxxzZthfKale9pVToRmUhMw1JqkYKfxDxznJk4jGeuG3BUWvSs+G0iL+yExgw8wYNkOvH/g==}
     engines: {node: ^22.18.0 || >=24.3.0, pnpm: '>=9.0.0'}
 
   presentable-error@0.0.1:
@@ -819,7 +819,7 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  poolifier@6.1.1: {}
+  poolifier@6.1.2: {}
 
   presentable-error@0.0.1: {}
 
