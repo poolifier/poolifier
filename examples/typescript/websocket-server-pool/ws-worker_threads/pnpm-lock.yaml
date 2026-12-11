@@ -190,7 +190,7 @@ importers:
         version: 6.1.2
       ws:
         specifier: ^8.23.1
-        version: 8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+        version: 8.23.2(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     devDependencies:
       '@types/node':
         specifier: 24.19.4
@@ -241,8 +241,8 @@ packages:
     resolution: {integrity: sha512-+VqK0s7hdUuvL95ExzfqCqvsuA2A+3KzNYibPeeDnGU9L5onk8CY5/H30kCHLpVMzEh6HV9Dv8uw+E+Mz4X/dA==}
     engines: {node: '>=6.14.2'}
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
+  ws@8.23.2:
+    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -282,7 +282,7 @@ snapshots:
       node-gyp-build: 4.8.4
     optional: true
 
-  ws@8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0):
+  ws@8.23.2(bufferutil@4.2.0)(utf-8-validate@6.1.0):
     optionalDependencies:
       bufferutil: 4.2.0
       utf-8-validate: 6.1.0
