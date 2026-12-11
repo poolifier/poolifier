@@ -45,11 +45,11 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "24.23.0",
+      "version": "24.24.0",
       "onFail": "ignore"
     }
   },
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.28.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/poolifier/poolifier.git"
@@ -115,12 +115,12 @@
     "clean-publish": "7.1.0",
     "cross-env": "10.1.0",
     "eslint": "10.16.0",
-    "eslint-plugin-jsdoc": "65.7.2",
+    "eslint-plugin-jsdoc": "65.7.4",
     "eslint-plugin-perfectionist": "5.14.0",
     "globals": "17.15.0",
     "husky": "9.1.7",
-    "lint-staged": "17.6.3",
-    "neostandard": "0.14.1",
+    "lint-staged": "17.7.0",
+    "neostandard": "0.14.2",
     "rollup": "4.70.0",
     "rollup-plugin-analyzer": "4.0.0",
     "rollup-plugin-command": "1.1.3",
