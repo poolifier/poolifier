@@ -186,7 +186,7 @@ importers:
   .:
     dependencies:
       nodemailer:
-        specifier: ^10.6.4
+        specifier: ^10.6.5
         version: 10.6.6
       poolifier:
         specifier: ^6.1.2
