@@ -25,8 +25,8 @@
     "poolifier": "^6.1.2"
   },
   "devDependencies": {
-    "@rollup/plugin-typescript": "12.3.1",
-    "@types/node": "24.19.4",
+    "@rollup/plugin-typescript": "12.4.0",
+    "@types/node": "24.19.5",
     "autocannon": "9.0.0",
     "rollup": "4.70.2",
     "rollup-plugin-delete": "3.0.2",
