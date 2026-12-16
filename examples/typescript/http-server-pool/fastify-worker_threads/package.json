@@ -18,7 +18,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.9",
     "fastify-plugin": "^6.0.1",
     "poolifier": "^6.1.2"
   },
