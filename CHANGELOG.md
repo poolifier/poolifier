@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.1.3](https://github.com/poolifier/poolifier/compare/v6.1.2...v6.1.3) (2026-12-18)
+
+
+### 🐞 Bug Fixes
+
+* **deps:** update all non-major dependencies ([#3462](https://github.com/poolifier/poolifier/issues/3462)) ([b66cd9c](https://github.com/poolifier/poolifier/commit/b66cd9c0389369cade7abdb7621a70d926370c4b))
+* **deps:** update all non-major dependencies ([#3463](https://github.com/poolifier/poolifier/issues/3463)) ([580a202](https://github.com/poolifier/poolifier/commit/580a2026ca3913da5518e385073b32d0dcc8eabe))
+* **deps:** update all non-major dependencies ([#3469](https://github.com/poolifier/poolifier/issues/3469)) ([170241c](https://github.com/poolifier/poolifier/commit/170241c63ba2bca3279fd5028110ab8c6e704566))
+* **deps:** update all non-major dependencies ([#3471](https://github.com/poolifier/poolifier/issues/3471)) ([575e46c](https://github.com/poolifier/poolifier/commit/575e46ceb33024ca2d35872b945f7c3482e5bb2f))
+* **deps:** update all non-major dependencies ([#3473](https://github.com/poolifier/poolifier/issues/3473)) ([82a3de5](https://github.com/poolifier/poolifier/commit/82a3de5e3ffc7494a9b76196455af6ed719c0220))
+* **deps:** update all non-major dependencies ([#3478](https://github.com/poolifier/poolifier/issues/3478)) ([4fe9bbd](https://github.com/poolifier/poolifier/commit/4fe9bbde95c9d4190dbafdfa1905246df717e34e))
+* **deps:** update all non-major dependencies ([#3480](https://github.com/poolifier/poolifier/issues/3480)) ([933f96a](https://github.com/poolifier/poolifier/commit/933f96a1fcd80a01ea1f038544502d768a0f01e8))
+
+
+### 📚 Documentation
+
+* publish documentation ([137dd8f](https://github.com/poolifier/poolifier/commit/137dd8fe8309e9bb3d9a49a6c8d2d73f150333e5))
+
 ## [6.1.2](https://github.com/poolifier/poolifier/compare/v6.1.1...v6.1.2) (2026-12-03)
 
 ### 🐞 Bug Fixes
