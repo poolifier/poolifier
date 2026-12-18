@@ -115,7 +115,7 @@
     "clean-publish": "7.1.0",
     "cross-env": "10.1.0",
     "eslint": "10.17.0",
-    "eslint-plugin-jsdoc": "65.8.2",
+    "eslint-plugin-jsdoc": "65.8.3",
     "eslint-plugin-perfectionist": "5.14.0",
     "globals": "17.15.0",
     "husky": "9.1.7",
