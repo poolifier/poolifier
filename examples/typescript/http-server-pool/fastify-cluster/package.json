@@ -25,7 +25,7 @@
   },
   "devDependencies": {
     "@rollup/plugin-typescript": "12.4.0",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "autocannon": "9.0.0",
     "rollup": "4.71.0",
     "rollup-plugin-delete": "3.0.2",
