@@ -20,7 +20,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "fastify": "^5.12.9",
+    "fastify": "^5.12.10",
     "fastify-plugin": "^6.0.1",
     "poolifier": "^6.1.2"
   },
@@ -28,7 +28,7 @@
     "@rollup/plugin-typescript": "12.4.0",
     "@types/node": "24.19.5",
     "autocannon": "9.0.0",
-    "rollup": "4.71.0",
+    "rollup": "4.71.1",
     "rollup-plugin-delete": "3.0.2",
     "tslib": "2.9.1",
     "typescript": "6.0.3"
