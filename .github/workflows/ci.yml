@@ -34,7 +34,7 @@ jobs:
         node: ['22.x', '24.x', 'latest']
         include:
           - os: ubuntu-latest
-            node: '22.18.0'
+            node: '22.22.0'
           - os: ubuntu-latest
             node: '24.3.0'
 
