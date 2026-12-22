@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       nodemailer:
-        specifier: ^10.6.7
-        version: 10.6.7
+        specifier: ^10.6.8
+        version: 10.6.10
       poolifier:
         specifier: ^6.1.2
         version: 6.1.2
@@ -210,8 +210,8 @@ packages:
   '@types/nodemailer@8.0.2':
     resolution: {integrity: sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA==}
 
-  nodemailer@10.6.7:
-    resolution: {integrity: sha512-oM3qCUHeOdWD7Y88IymeI/zl33dbg585hKl49e1inGhb5Z9fSOGSdrXXTCkbw6389t6Dhwf369nyF1z2tGnvLQ==}
+  nodemailer@10.6.10:
+    resolution: {integrity: sha512-/KBL4vgOhNpd+PHMs/OgZlRE/wcuMi1yQGqL4vewNNqmDxmnHF4QIx7fTdNEOsTpF/HWQPFVvuekno2YQNfA2Q==}
     engines: {node: '>=20.0.0'}
 
   poolifier@6.1.2:
@@ -236,7 +236,7 @@ snapshots:
     dependencies:
       '@types/node': 24.19.5
 
-  nodemailer@10.6.7: {}
+  nodemailer@10.6.10: {}
 
   poolifier@6.1.2: {}
 

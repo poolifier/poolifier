@@ -16,7 +16,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "nodemailer": "^10.6.7",
+    "nodemailer": "^10.6.8",
     "poolifier": "^6.1.2"
   },
   "devDependencies": {
