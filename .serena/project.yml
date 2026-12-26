@@ -1,3 +1,4 @@
+
 # the encoding used by text files in the project
 # For a list of possible encodings, see https://docs.python.org/3.11/library/codecs.html#standard-encodings
 encoding: 'utf-8'
@@ -22,18 +23,25 @@ ignored_paths: []
 # Added on 2025-04-18
 read_only: false
 
-# list of tool names to exclude.
+# list of tool names (and tool markers) to exclude.
 # This extends the existing exclusions (e.g. from the global configuration)
 # Find the list of tools here: https://oraios.github.io/serena/01-about/035_tools.html
 excluded_tools: []
 
-# initial prompt for the project. It will always be given to the LLM upon activating the project
-# (contrary to the memories, which are loaded on demand).
+# initial prompt for the project, which will be provided to the LLM as part of the initial instructions
+# or upon activating the project.
+# The prompt can embed project memories using the `{{ embed_memory("memory_name") }}` syntax.
+# Example:
+#   initial_prompt: |
+#     You are working on GitHub project myorg/myrepo.
+#     {{ embed_memory("project_overview") }}
+#     {{ embed_memory("project_guidelines") }}
 initial_prompt: ''
 # the name by which the project can be referenced within Serena/when chatting with the LLM.
 project_name: 'poolifier'
 
-# list of tools to include that would otherwise be disabled (particularly optional tools that are disabled by default).
+# list of tools (and tool markers) to include that would otherwise be disabled (particularly optional tools
+# that are disabled by default).
 # This extends the existing inclusions (e.g. from the global configuration).
 # Find the list of tools here: https://oraios.github.io/serena/01-about/035_tools.html
 included_optional_tools: []
@@ -136,24 +144,25 @@ ls_additional_workspace_folders: []
 #     - "./subproject1"
 #     - "./subproject2"
 ls_workspace_folders:
-  - .
+- .
 
 # list of language servers to start when using the LSP backend; choose from:
-#   ada                    al                     angular                ansible                bash
-#   bsl                    clojure                cpp                    cpp_ccls               crystal
-#   csharp                 csharp_omnisharp       cue                    dart                   deno
-#   elixir                 elm                    erlang                 fortran                fsharp
-#   gdscript               gleam                  go                     groovy                 haskell
-#   haxe                   hlsl                   html                   java                   json
-#   julia                  julia_fatou            kotlin                 latex                  lean4
-#   lua                    luau                   markdown               matlab                 msl
-#   nextflow               nix                    ocaml                  pascal                 perl
-#   php                    php_phpactor           php_phpantom           powershell             python
-#   python_basedpyright    python_jedi            python_pyrefly         python_ty              qml
-#   r                      rego                   ruby                   ruby_solargraph        rust
-#   scala                  scss                   solidity               svelte                 swift
-#   systemverilog          terraform              toml                   typescript             typescript_vts
-#   vue                    wolfram                yaml                   zig
+#   ada                    al                     angular                ansible                astro
+#   bash                   bsl                    clojure                cpp                    cpp_ccls
+#   crystal                csharp                 csharp_omnisharp       cue                    dart
+#   deno                   elixir                 elm                    erlang                 fortran
+#   fsharp                 gdscript               gleam                  go                     groovy
+#   haskell                haxe                   hlsl                   html                   java
+#   json                   julia                  julia_fatou            kotlin                 latex
+#   lean4                  lua                    lua_emmylua            luau                   markdown
+#   matlab                 msl                    nextflow               nix                    ocaml
+#   pascal                 perl                   php                    php_devsense           php_phpactor
+#   php_phpantom           powershell             python                 python_basedpyright    python_jedi
+#   python_pyrefly         python_ty              qml                    r                      rego
+#   ruby                   ruby_solargraph        rust                   scala                  scss
+#   solidity               svelte                 swift                  systemverilog          terraform
+#   toml                   typescript             typescript_tsgo        typescript_vts         vue
+#   vbnet                  wolfram                yaml                   zig
 #   (This list may be outdated; generated with scripts/print_language_list.py;
 #   For the current list, see values of the LanguageServerId enum here:
 #   https://github.com/oraios/serena/blob/main/src/solidlsp/ls_config.py)
@@ -162,6 +171,7 @@ ls_workspace_folders:
 #   - For C, use cpp
 #   - For JavaScript, use typescript
 #   - For Angular projects, use angular (subsumes typescript+html; requires `npm install` in the project root)
+#   - For Astro projects, use astro (subsumes typescript/javascript for .astro projects; requires npm)
 #   - For Svelte projects, use svelte (subsumes typescript/javascript for .svelte projects; requires npm)
 #   - For Deno projects, use deno (serves the same .ts/.js files as typescript; requires the deno CLI on PATH)
 #   - For SCSS / Sass / plain CSS, use scss (some-sass-language-server handles all three)
@@ -175,7 +185,7 @@ ls_workspace_folders:
 # The first language server is the default language and the respective language server will be used as a fallback.
 # Note that when using the JetBrains backend, language servers are not used and this list is correspondingly ignored.
 language_servers:
-  - typescript
+- typescript
 
 # list of APIs (facades or facade methods, e.g. "lsp" or "lsp.get_diagnostics_for_symbol") to include in the REPL
 # that would otherwise be disabled (particularly optional methods, which are disabled by default).
@@ -183,6 +193,7 @@ language_servers:
 included_apis: []
 
 # list of APIs (facades or facade methods, e.g. "lsp" or "lsp.find_symbol") to exclude from the REPL.
+# Add "marker:editing" to exclude all editing functions.
 # This extends the existing exclusions (e.g. from the global configuration).
 excluded_apis: []
 
@@ -190,3 +201,16 @@ excluded_apis: []
 # Valid values: tools, REPL (see the global configuration for details); leave empty to use the global setting.
 # Note: the interface is fixed at startup. If a project is activated post-init, its setting is not applied.
 agent_interface:
+
+# strategy for synchronizing file-system changes made outside Serena with language servers.
+# Possible values:
+#  * unset: use the global setting or, if that is also unset, the recommended strategy (currently "full").
+#  * full: walk all project source files before symbolic operations and notify language servers of changes.
+#  * none: do not scan for file changes made outside Serena. Only use this for a checkout whose files
+#      are never changed or changed only through Serena; otherwise language-server results may become stale
+#      after editor, agent, git, shell or build operations.
+ls_file_system_sync_strategy:
+
+# number of minutes a language server can be idle before it is stopped to free memory.
+# Leave empty to inherit the global setting or set to 0 to disable idle shutdown for this project.
+ls_idle_shutdown_minutes:
