@@ -5,7 +5,7 @@
   "description": "SMTP client pool",
   "main": "dist/main.js",
   "type": "module",
-  "packageManager": "pnpm@12.30.1",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
     "build": "pnpm build:clean && tsc",
     "build:clean": "tsc --build --clean",
@@ -16,7 +16,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "nodemailer": "^11.4.0",
+    "nodemailer": "^11.4.1",
     "poolifier": "^6.1.2"
   },
   "devDependencies": {
