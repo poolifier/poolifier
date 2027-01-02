@@ -31,7 +31,7 @@ jobs:
           cache: true
       - name: Install dependencies
         run: pnpm install --ignore-scripts --frozen-lockfile
-      - uses: bencherdev/bencher@749d83865803118c734acdf85e7c3d0aa8505162 # main
+      - uses: bencherdev/bencher@c940e3c4805395fadb8e7751ecfffeee7b7b970a # main
       - name: Run production benchmark
         run: pnpm benchmark:tinybench:prod
       - name: Publish benchmark
