@@ -111,12 +111,19 @@ export class FixedThreadPool<
     message: MessageValue<Data>,
     transferList?: readonly Transferable[]
   ): void {
-    this.workerNodes[workerNodeKey]?.messageChannel?.port1.postMessage(
-      {
-        ...message,
-        workerId: this.getWorkerInfo(workerNodeKey)?.id,
-      } satisfies MessageValue<Data>,
-      transferList
-    )
+    const port = this.workerNodes[workerNodeKey]?.messageChannel?.port1
+    if (port == null) {
+      return
+    }
+    const workerMessage = {
+      ...message,
+      workerId: this.getWorkerInfo(workerNodeKey)?.id,
+    } satisfies MessageValue<Data>
+    if (transferList == null) {
+      port.postMessage(workerMessage)
+    } else {
+      // Node reads the list without mutating it, despite the mutable array type.
+      port.postMessage(workerMessage, transferList as Transferable[])
+    }
   }
 }

@@ -168,18 +168,18 @@ describe('Fixed thread pool test suite', () => {
   })
 
   it('Verify that transferable objects are sent to the worker correctly', async () => {
+    const buffer = new ArrayBuffer(16)
+    const transferList = Object.freeze([buffer, new MessageChannel().port1])
     let error
     let result
     try {
-      result = await pool.execute(undefined, undefined, undefined, [
-        new ArrayBuffer(16),
-        new MessageChannel().port1,
-      ])
+      result = await pool.execute(undefined, undefined, undefined, transferList)
     } catch (e) {
       error = e
     }
     expect(result).toStrictEqual({ ok: 1 })
     expect(error).toBeUndefined()
+    expect(buffer.byteLength).toBe(0)
     try {
       result = await pool.execute(undefined, undefined, undefined, [
         new SharedArrayBuffer(16),
