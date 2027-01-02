@@ -222,8 +222,8 @@ importers:
         specifier: 10.17.0
         version: 10.17.0(jiti@2.7.0)
       eslint-plugin-jsdoc:
-        specifier: 65.10.4
-        version: 65.10.4(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
+        specifier: 65.12.0
+        version: 65.12.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
       eslint-plugin-perfectionist:
         specifier: 5.14.0
         version: 5.14.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
@@ -1507,8 +1507,8 @@ packages:
     peerDependencies:
       eslint: '>=8'
 
-  eslint-plugin-jsdoc@65.10.4:
-    resolution: {integrity: sha512-UKaFe+AYKMAY2AD/SUki0nCM5+0wfcTPR0PkDUtSgf0ixNYJyn+bVCQT0gT7MR+JyKd1Vz9I8hU5O68+yl6NCw==}
+  eslint-plugin-jsdoc@65.12.0:
+    resolution: {integrity: sha512-QcE14wjpGWnvZ1KpBZBlNj+Nwd8HfwQLqra6lY82De3hYg3K3uIGaI1UW+avz1TIGHQvRsGGgCepixrt/neuGQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
     peerDependencies:
       eslint: ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0
@@ -3625,7 +3625,7 @@ snapshots:
       eslint: 10.17.0(jiti@2.7.0)
       eslint-compat-utils: 0.5.1(eslint@10.17.0(jiti@2.7.0))
 
-  eslint-plugin-jsdoc@65.10.4(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3):
+  eslint-plugin-jsdoc@65.12.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3):
     dependencies:
       '@es-joy/escodegen': 5.0.1
       '@es-joy/jsdoccomment': 1.2.14
